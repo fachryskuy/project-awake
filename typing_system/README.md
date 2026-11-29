@@ -5,7 +5,7 @@ memakai InputMap. Scheduler terpisah menentukan kapan request dimulai.
 
 ## File
 
-- `food_requests.gd` — data 10 request. Edit teks di sini saja.
+- `food_requests.gd` — data request makanan.
 - `typing_system.gd` — logic + UI request. Jangan ubah untuk integrasi.
 - `TypingSystem.tscn` — scene UI modul. Root ada di group `typing_system`.
 - `request_scheduler.gd` — penjadwal request.
@@ -28,8 +28,8 @@ memakai InputMap. Scheduler terpisah menentukan kapan request dimulai.
    Tekan Shift untuk napas; Space hanya untuk mengetik saat request aktif.
 
 Test scene memakai nilai cepat: first delay 2 detik, interval 2–4 detik,
-goal 3 request, drain oxygen 0.5/detik, choking dimatikan. Nilai default modul
-tetap 10 detik / 20–35 detik / goal 10.
+drain oxygen 0.5/detik, choking dimatikan. Nilai default scheduler tetap
+10 detik sebelum kata pertama dan cooldown 20–35 detik.
 
 ## Aturan input
 
@@ -72,8 +72,7 @@ sebelumnya aktif.
 Signal:
 
 ```gdscript
-next_request_scheduled(seconds: float, index: int)
-all_requests_done
+next_request_scheduled(seconds: float, index: int) # index di REQUESTS
 ```
 
 Function:
@@ -85,9 +84,8 @@ reset()
 set_paused(value: bool)
 is_running() -> bool
 is_paused() -> bool
-is_done() -> bool
 get_success_count() -> int
-get_next_index() -> int
+get_next_index() -> int # indeks request acak berikutnya
 get_time_until_next() -> float
 ```
 
@@ -110,10 +108,13 @@ Di branch ini modul sudah dipasang ke main:
 Cara mencoba main:
 
 1. Buka `Scene/main.tscn`, tekan **F6**.
-2. Tunggu 10 detik (`first_request_delay_seconds`) sampai request pertama.
-3. Selesaikan request. Request berikutnya muncul setelah 20–35 detik.
-4. Shift untuk breathing, Space untuk mengetik saat request aktif.
-5. Escape tetap kembali ke menu.
+2. Tunggu 10 detik (`first_request_delay_seconds`) sampai request makanan acak pertama.
+3. Selesaikan atau gagalkan request. Cooldown 20–35 detik baru dimulai setelah
+   request selesai.
+4. Scheduler memilih request dari `REQUESTS` secara acak sejak awal dan terus
+   mengirim request tanpa batas.
+5. Shift untuk breathing, Space untuk mengetik saat request aktif.
+6. Escape tetap kembali ke menu.
 
 Untuk testing cepat, turunkan `first_request_delay_seconds` dan
 `min_interval_seconds` / `max_interval_seconds` di node RequestScheduler.
@@ -161,8 +162,7 @@ RequestScheduler (Inspector):
 | `first_request_delay_seconds` | 10 | Jeda sebelum request pertama |
 | `min_interval_seconds` | 20 | Batas bawah jeda antar request |
 | `max_interval_seconds` | 35 | Batas atas jeda antar request |
-| `total_requests` | 10 | Jumlah sukses untuk memicu `all_requests_done` |
-| `repeat_food_on_fail` | true | true = makanan sama diulang; false = lanjut ke berikutnya |
+| `repeat_food_on_fail` | true | true = request sama diulang; false = pilih request acak lain |
 
 Data (`food_requests.gd`): `time_override` 0.0 = pakai hitungan otomatis.
 Isi > 0 untuk waktu khusus request itu (detik).
@@ -184,9 +184,10 @@ Isi > 0 untuk waktu khusus request itu (detik).
 - Tahan huruf: tidak ada repeat.
 - Drag mouse di atas panel typing/breathing: eye drag area tetap menerima.
 - Scheduler start: request pertama setelah delay; tidak pernah menimpa request aktif.
-- `repeat_food_on_fail` true: index tetap setelah gagal.
-- `repeat_food_on_fail` false: index maju setelah gagal.
-- Goal tercapai: `all_requests_done` dan scheduler berhenti.
+- `repeat_food_on_fail` true: request yang sama diulang setelah gagal.
+- `repeat_food_on_fail` false: request acak baru dipilih setelah gagal.
+- Scheduler memilih request makanan secara acak dari request pertama dan terus
+  berjalan sampai dihentikan.
 - Pause scheduler: countdown berhenti; resume melanjutkan.
 
 ## Catatan
@@ -195,5 +196,5 @@ Isi > 0 untuk waktu khusus request itu (detik).
 - Modul tidak memakai InputMap dan tidak bergantung pada breathing.
 - Semua Control modul memakai `mouse_filter = IGNORE` dan tidak mengambil focus.
 - Teks request wajib lowercase a-z dan spasi; karakter lain tidak bisa diketik.
-- Scheduler memakai index berputar (wrap) kalau daftar habis, supaya goal tetap
-  bisa tercapai saat `repeat_food_on_fail = false`.
+- Scheduler memilih setiap request dari `REQUESTS` secara acak. Jika request
+  gagal dan `repeat_food_on_fail = true`, request yang sama dicoba lagi.

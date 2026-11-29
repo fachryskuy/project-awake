@@ -31,7 +31,6 @@ func _ready() -> void:
 	typing.idle_entered.connect(_on_idle_entered)
 
 	scheduler.next_request_scheduled.connect(_on_next_request_scheduled)
-	scheduler.all_requests_done.connect(_on_all_requests_done)
 
 	%StartSchedulerButton.pressed.connect(_on_start_scheduler_pressed)
 	%StopSchedulerButton.pressed.connect(_on_stop_scheduler_pressed)
@@ -69,29 +68,26 @@ func _build_request_buttons() -> void:
 
 func _update_state_label() -> void:
 	var scheduler_text := "stopped"
-	if scheduler.is_done():
-		scheduler_text = "done"
-	elif scheduler.is_running():
+	if scheduler.is_running():
 		if scheduler.is_paused():
 			scheduler_text = "paused"
 		elif typing.is_active():
 			scheduler_text = "waiting for idle"
 		else:
-			scheduler_text = "next in %.1fs (index %d)" % [
-				scheduler.get_time_until_next(),
+			scheduler_text = "random request %d in %.1fs" % [
 				scheduler.get_next_index(),
+				scheduler.get_time_until_next(),
 			]
 
 	var time_text := "-"
 	if typing.is_active():
 		time_text = "%.1f / %.1fs" % [_last_time_left, _last_time_total]
 
-	_state_label.text = "Typing: %s   Time: %s\nScheduler: %s   Success: %d/%d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
+	_state_label.text = "Typing: %s   Time: %s\nScheduler: %s   Success: %d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
 		typing.get_state_name(),
 		time_text,
 		scheduler_text,
 		scheduler.get_success_count(),
-		scheduler.total_requests,
 		_last_unhandled_key if _last_unhandled_key != "" else "-",
 		_drag_press_count,
 		_drag_motion_count,
@@ -160,10 +156,6 @@ func _on_idle_entered() -> void:
 
 func _on_next_request_scheduled(seconds: float, index: int) -> void:
 	_log("next_request_scheduled(%.1fs, %d)" % [seconds, index])
-
-
-func _on_all_requests_done() -> void:
-	_log("all_requests_done")
 
 
 func _on_eye_drag_area_gui_input(event: InputEvent) -> void:

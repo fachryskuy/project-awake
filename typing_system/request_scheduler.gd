@@ -2,7 +2,6 @@ class_name RequestScheduler
 extends Node
 
 signal next_request_scheduled(seconds: float, index: int)
-signal all_requests_done
 
 @export var typing_system: TypingSystem
 
@@ -13,13 +12,12 @@ signal all_requests_done
 @export var max_interval_seconds: float = 35.0
 
 @export_group("Progress")
-@export var total_requests: int = 10
 @export var repeat_food_on_fail: bool = true
 
 var _running := false
 var _paused := false
 var _wait_left := 0.0
-var _next_index := 0
+var _next_request_index := -1
 var _successes := 0
 
 
@@ -45,7 +43,7 @@ func _ready() -> void:
 func start() -> void:
 	if _running or typing_system == null:
 		return
-	if _successes >= total_requests:
+	if not _choose_next_request_if_missing():
 		return
 
 	_running = true
@@ -54,7 +52,7 @@ func start() -> void:
 		_wait_left = 0.0
 	else:
 		_wait_left = maxf(first_request_delay_seconds, 0.0)
-		next_request_scheduled.emit(_wait_left, _next_index % FoodRequests.REQUESTS.size())
+		next_request_scheduled.emit(_wait_left, get_next_index())
 	set_process(true)
 
 
@@ -68,7 +66,7 @@ func reset() -> void:
 	_running = false
 	_paused = false
 	_wait_left = 0.0
-	_next_index = 0
+	_next_request_index = -1
 	_successes = 0
 	set_process(false)
 	if typing_system != null and typing_system.is_active():
@@ -87,16 +85,12 @@ func is_paused() -> bool:
 	return _paused
 
 
-func is_done() -> bool:
-	return _successes >= total_requests
-
-
 func get_success_count() -> int:
 	return _successes
 
 
 func get_next_index() -> int:
-	return _next_index
+	return _next_request_index
 
 
 func get_time_until_next() -> float:
@@ -118,49 +112,51 @@ func _process(delta: float) -> void:
 
 
 func _try_start() -> void:
-	var count := FoodRequests.REQUESTS.size()
-	if count <= 0:
-		push_error("RequestScheduler: request list is empty.")
+	if not _choose_next_request_if_missing():
 		stop()
 		return
-
-	var index := _next_index % count
-	if typing_system.start_request(index):
+	var started := typing_system.start_request(_next_request_index)
+	if started:
 		_wait_left = 0.0
 	else:
 		_wait_left = maxf(min_interval_seconds, 1.0)
-		push_warning("RequestScheduler: start_request(%d) was rejected; retrying." % index)
+		push_warning("RequestScheduler: random food request start was rejected; retrying.")
 
 
 func _on_request_succeeded(_index: int) -> void:
 	_successes += 1
-	_advance_index()
-	if _successes >= total_requests:
-		_running = false
-		_wait_left = 0.0
-		set_process(false)
-		all_requests_done.emit()
+	if not _choose_next_request():
+		stop()
 
 
 func _on_request_failed(_index: int, _reason: String) -> void:
 	if not repeat_food_on_fail:
-		_advance_index()
+		if not _choose_next_request():
+			stop()
 
 
 func _on_idle_entered() -> void:
-	if not _running or _successes >= total_requests:
+	if not _running:
 		return
-	var count := FoodRequests.REQUESTS.size()
-	if count <= 0:
+	if not _choose_next_request_if_missing():
+		stop()
 		return
 
 	var low := maxf(min_interval_seconds, 0.0)
 	var high := maxf(max_interval_seconds, low)
 	_wait_left = randf_range(low, high)
-	next_request_scheduled.emit(_wait_left, _next_index % count)
+	next_request_scheduled.emit(_wait_left, get_next_index())
 
 
-func _advance_index() -> void:
-	var count := FoodRequests.REQUESTS.size()
-	if count > 0:
-		_next_index = (_next_index + 1) % count
+func _choose_next_request_if_missing() -> bool:
+	if _next_request_index >= 0 and _next_request_index < FoodRequests.REQUESTS.size():
+		return true
+	return _choose_next_request()
+
+
+func _choose_next_request() -> bool:
+	if FoodRequests.REQUESTS.is_empty():
+		push_error("RequestScheduler: request list is empty.")
+		return false
+	_next_request_index = randi_range(0, FoodRequests.REQUESTS.size() - 1)
+	return true

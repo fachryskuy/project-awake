@@ -76,18 +76,26 @@ func start_request(index: int) -> bool:
 		push_error("TypingSystem: request %d has empty text" % index)
 		return false
 
+	return _begin_request(index, text, float(entry.get("time_override", 0.0)))
+
+
+func _begin_request(index: int, text: String, time_override: float) -> bool:
 	_kill_fade()
 	_index = index
 	_text = text
 	_typed_count = 0
 	_mistakes = 0
-	var override := float(entry.get("time_override", 0.0))
-	_time_total = override if override > 0.0 else text.length() * maxf(seconds_per_char, 0.0) + maxf(buffer_seconds, 0.0)
+	var computed_time := text.length() * maxf(seconds_per_char, 0.0) + maxf(buffer_seconds, 0.0)
+	_time_total = time_override if time_override > 0.0 else computed_time
 	_time_total = maxf(_time_total, 0.1)
 	_time_left = _time_total
 	_result_left = 0.0
 	_state = State.TYPING
+	_sentence_label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_LEFT if randf() < 0.5 else HORIZONTAL_ALIGNMENT_RIGHT
+	)
 
+	_panel.position = _random_panel_position()
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	_result_label.text = ""
@@ -270,6 +278,14 @@ func _build_sentence_bbcode() -> String:
 
 func _display_chars(value: String) -> String:
 	return value.replace(" ", "␣")
+
+
+func _random_panel_position() -> Vector2:
+	var max_position := get_viewport_rect().size - _panel.size
+	return Vector2(
+		randf_range(0.0, maxf(max_position.x, 0.0)),
+		randf_range(0.0, maxf(max_position.y, 0.0))
+	)
 
 
 func _build_mistake_text() -> String:

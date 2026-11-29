@@ -46,7 +46,7 @@ layout_mode = 0
 offset_left = 256.0
 offset_top = 96.0
 offset_right = 896.0
-offset_bottom = 356.0
+offset_bottom = 386.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -98,13 +98,14 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 focus_mode = 0
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
 selection_enabled = false
-theme_override_font_sizes/normal_font_size = 36
+theme_override_font_sizes/normal_font_size = 48
 
 [node name="HintLabel" type="Label" parent="RequestPanel/Margin/VBox"]
 layout_mode = 2

@@ -31,8 +31,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func is_fully_dry() -> bool:
-	return dryness >= MAX_DRYNESS
+func get_dryness_ratio() -> float:
+	return clampf(dryness / MAX_DRYNESS, 0.0, 1.0)
 
 
 func _gui_input(event: InputEvent) -> void:

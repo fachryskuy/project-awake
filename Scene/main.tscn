@@ -20,6 +20,9 @@ script = ExtResource("1_main")
 position = Vector2(577.3486, 320.68573)
 texture = ExtResource("2_2wwxx")
 
+[node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
+layout_mode = 1
+
 [node name="EyeSplit" type="HBoxContainer" parent="." unique_id=301077454]
 layout_mode = 1
 anchors_preset = 15
@@ -43,13 +46,10 @@ script = ExtResource("2_eye")
 
 [node name="BreathingHUD" parent="." unique_id=2135037612 instance=ExtResource("3_hud")]
 layout_mode = 1
+circle_cycle_seconds = 3.2
 breath_key = 4194325
 
-[node name="TypingSystem" parent="." instance=ExtResource("4_typing")]
-layout_mode = 1
-ui_position = Vector2(256, 96)
-
-[node name="RequestScheduler" parent="." instance=ExtResource("5_scheduler")]
+[node name="RequestScheduler" parent="." unique_id=1302627851 instance=ExtResource("5_scheduler")]
 
 [node name="GameOverOverlay" type="Control" parent="." unique_id=1479979309]
 unique_name_in_owner = true

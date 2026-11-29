@@ -106,7 +106,7 @@ horizontal_alignment = 1
 
 [node name="RhythmCircle" type="Control" parent="Layout/RhythmBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 140)
+custom_minimum_size = Vector2(160, 160)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2

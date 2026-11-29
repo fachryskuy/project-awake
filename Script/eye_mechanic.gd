@@ -1,8 +1,10 @@
+class_name EyeMechanic
 extends Control
 
 signal eye_open_state_changed(is_open: bool)
 
 const DRYNESS_RATE := 5.0
+const MAX_DRYNESS := 100.0
 const CLOSED_THRESHOLD := 0.08
 const FULL_OPEN_THRESHOLD := 0.999
 const MAX_RED_TINT_ALPHA := 0.5
@@ -24,9 +26,13 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_open() and dryness < 100.0:
-		dryness = minf(dryness + DRYNESS_RATE * delta, 100.0)
+	if is_open() and dryness < MAX_DRYNESS:
+		dryness = minf(dryness + DRYNESS_RATE * delta, MAX_DRYNESS)
 		queue_redraw()
+
+
+func is_fully_dry() -> bool:
+	return dryness >= MAX_DRYNESS
 
 
 func _gui_input(event: InputEvent) -> void:

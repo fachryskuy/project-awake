@@ -132,6 +132,17 @@ func set_drain_multiplier(multiplier: float) -> void:
 	drain_multiplier = maxf(multiplier, 0.0)
 
 
+func apply_damage(amount: float) -> void:
+	if not running or _depleted or amount <= 0.0:
+		return
+
+	oxygen = maxf(0.0, oxygen - amount)
+	_update_oxygen_ui()
+	oxygen_changed.emit(oxygen)
+	if oxygen <= 0.0:
+		_deplete()
+
+
 func trigger_choke() -> void:
 	if not running or _choke_active or _depleted:
 		return
@@ -291,9 +302,9 @@ func _deplete() -> void:
 	_choke_active = false
 	_circle.visible = false
 	_choke_label.text = ""
-	_result_label.text = "OUT OF OXYGEN"
+	_result_label.text = "OUT OF HEALTH"
 	_result_label.add_theme_color_override("font_color", Color("#f87171"))
-	_hint_label.text = "reset() to breathe again"
+	_hint_label.text = "reset() to recover"
 	_update_oxygen_ui()
 	oxygen_depleted.emit()
 

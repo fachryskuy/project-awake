@@ -97,7 +97,7 @@ func start() -> void:
 	_schedule_next_choke()
 	_circle.visible = true
 	_choke_label.text = ""
-	_hint_label.text = "Press SPACE when the circle touches the ring"
+	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
 	_update_circle()
 
 
@@ -255,7 +255,7 @@ func _begin_choke() -> void:
 	oxygen_changed.emit(oxygen)
 	choke_started.emit()
 	_circle.visible = false
-	_choke_label.text = "CHOKING! Press SPACE"
+	_choke_label.text = "CHOKING! Press %s" % _breath_key_text()
 	_choke_label.add_theme_color_override("font_color", Color("#f87171"))
 	_hint_label.text = "Gasp within %.1f seconds" % _choke_time_left
 
@@ -281,7 +281,7 @@ func _finish_choke(success: bool) -> void:
 	oxygen_changed.emit(oxygen)
 	choke_resolved.emit(success)
 	_circle.visible = true
-	_hint_label.text = "Press SPACE when the circle touches the ring"
+	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
 
 	if oxygen <= 0.0:
 		_deplete()
@@ -365,7 +365,11 @@ func _reset_visuals() -> void:
 	_result_label.text = "—"
 	_result_label.add_theme_color_override("font_color", Color(0.72, 0.80, 0.84))
 	_choke_label.text = ""
-	_hint_label.text = "Press SPACE when the circle touches the ring"
+	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
 	_circle.visible = true
 	_update_oxygen_ui()
 	_update_circle()
+
+
+func _breath_key_text() -> String:
+	return OS.get_keycode_string(breath_key).to_upper()

@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://Background.png" id="2_2wwxx"]
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
+[ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="5_scheduler"]
 
 [node name="MAIN" type="Control" unique_id=1543667033]
 layout_mode = 3
@@ -41,6 +43,13 @@ script = ExtResource("2_eye")
 
 [node name="BreathingHUD" parent="." unique_id=2135037612 instance=ExtResource("3_hud")]
 layout_mode = 1
+breath_key = 4194325
+
+[node name="TypingSystem" parent="." instance=ExtResource("4_typing")]
+layout_mode = 1
+ui_position = Vector2(256, 96)
+
+[node name="RequestScheduler" parent="." instance=ExtResource("5_scheduler")]
 
 [node name="GameOverOverlay" type="Control" parent="." unique_id=1479979309]
 unique_name_in_owner = true

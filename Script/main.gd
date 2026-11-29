@@ -3,7 +3,12 @@ extends Control
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
 const DRY_EYE_DAMAGE_PER_SECOND := 5.0
 
+@export_group("Typing Integration")
+@export var typing_drain_multiplier: float = 1.5
+
 @onready var _breathing: BreathingSystem = $BreathingHUD
+@onready var _typing: TypingSystem = $TypingSystem
+@onready var _scheduler: RequestScheduler = $RequestScheduler
 @onready var _game_over: Control = %GameOverOverlay
 @onready var _background: Sprite2D = $"Background(PlaceHolder)"
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
@@ -16,6 +21,9 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_background_origin = _background.position
 	_breathing.oxygen_depleted.connect(_on_oxygen_depleted)
+	_typing.request_started.connect(_on_typing_request_started)
+	_typing.idle_entered.connect(_on_typing_idle)
+	_scheduler.start()
 
 
 func _process(delta: float) -> void:
@@ -38,6 +46,14 @@ func _unhandled_input(event: InputEvent) -> void:
 # Future mechanics (typing, eating) scale oxygen drain through this.
 func set_drain_multiplier(multiplier: float) -> void:
 	_breathing.set_drain_multiplier(multiplier)
+
+
+func _on_typing_request_started(_index: int, _text: String) -> void:
+	set_drain_multiplier(typing_drain_multiplier)
+
+
+func _on_typing_idle() -> void:
+	set_drain_multiplier(1.0)
 
 
 func _on_oxygen_depleted() -> void:

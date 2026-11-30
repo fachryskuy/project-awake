@@ -2,7 +2,7 @@ extends Control
 
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
 const DRY_EYE_DAMAGE_PER_SECOND := 5.0
-const DRYNESS_DAMAGE_THRESHOLD := 0.2
+const DRYNESS_DAMAGE_THRESHOLD := 0.5
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
 
@@ -26,8 +26,9 @@ var _score_time_accumulator := 0.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_background_origin = _background.position
-	_breathing.oxygen_depleted.connect(_on_oxygen_depleted)
+	get_viewport().size_changed.connect(_fit_background_to_viewport)
+	_fit_background_to_viewport()
+	_breathing.health_depleted.connect(_on_health_depleted)
 	_typing.request_started.connect(_on_typing_request_started)
 	_typing.request_succeeded.connect(_on_food_request_succeeded)
 	_typing.idle_entered.connect(_on_typing_idle)
@@ -49,15 +50,27 @@ func _process(delta: float) -> void:
 	var target_x := _background_origin.x + horizontal_offset
 	_background.position.x = lerpf(_background.position.x, target_x, 1.0 - exp(-10.0 * delta))
 
-	var dry_eye_damage_scale := 0.0
 	var left_dryness := _left_eye.get_dryness_ratio()
 	var right_dryness := _right_eye.get_dryness_ratio()
+	var dry_eye_damage_scale := 0.0
 	if left_dryness >= DRYNESS_DAMAGE_THRESHOLD:
 		dry_eye_damage_scale += left_dryness
 	if right_dryness >= DRYNESS_DAMAGE_THRESHOLD:
 		dry_eye_damage_scale += right_dryness
 	if dry_eye_damage_scale > 0.0:
 		_breathing.apply_damage(DRY_EYE_DAMAGE_PER_SECOND * dry_eye_damage_scale * delta)
+
+
+func _fit_background_to_viewport() -> void:
+	var viewport_size := get_viewport_rect().size
+	var texture_size := _background.texture.get_size()
+	var scale_factor := maxf(
+		viewport_size.x / texture_size.x,
+		viewport_size.y / texture_size.y
+	)
+	_background.scale = Vector2.ONE * scale_factor
+	_background_origin = viewport_size * 0.5
+	_background.position = _background_origin
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,7 +101,7 @@ func _update_score() -> void:
 	_game_over_score.text = "Score: %d" % _score
 
 
-func _on_oxygen_depleted() -> void:
+func _on_health_depleted() -> void:
 	_breathing.visible = false
 	_update_score()
 	_game_over.visible = true

@@ -52,7 +52,6 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 376.0
 offset_bottom = 496.0
-breath_key = 4194325
 drain_per_second = 0.5
 choke_enabled = false
 

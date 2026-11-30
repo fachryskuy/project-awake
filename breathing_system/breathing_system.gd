@@ -5,6 +5,8 @@ enum Result { PERFECT, GOOD, MISS }
 
 signal oxygen_changed(value: float)
 signal oxygen_depleted
+signal health_changed(value: float)
+signal health_depleted
 signal breath_result(result: Result)
 signal choke_started
 signal choke_resolved(success: bool)
@@ -12,7 +14,12 @@ signal choke_resolved(success: bool)
 @export_group("Oxygen")
 @export var max_oxygen: float = 100.0
 @export var starting_oxygen: float = 100.0
-@export var drain_per_second: float = 3.0
+@export var drain_per_second: float = 5.0
+@export var refill_per_second: float = 24.0
+
+@export_group("Health")
+@export var max_health: float = 100.0
+@export var starting_health: float = 100.0
 
 @export_group("Rhythm")
 @export var circle_cycle_seconds: float = 2.4
@@ -28,7 +35,7 @@ signal choke_resolved(success: bool)
 @export var miss_penalty: float = 8.0
 
 @export_group("Choking")
-@export var choke_enabled: bool = true
+@export var choke_enabled: bool = false
 @export var choke_interval_seconds: float = 12.0
 @export var choke_interval_jitter: float = 4.0
 @export var choke_oxygen_loss: float = 20.0
@@ -36,13 +43,11 @@ signal choke_resolved(success: bool)
 @export var choke_gasp_refill: float = 10.0
 @export var choke_fail_penalty: float = 8.0
 
-@export_group("Input")
-@export var breath_key: Key = KEY_SPACE
-
 @export_group("Startup")
 @export var auto_start: bool = true
 
 var oxygen: float = 0.0
+var health: float = 0.0
 var drain_multiplier: float = 1.0
 var running: bool = false
 
@@ -52,26 +57,45 @@ var _choke_time_left: float = 0.0
 var _next_choke_in: float = 0.0
 var _press_cooldown_left: float = 0.0
 var _depleted: bool = false
+var _health_depleted: bool = false
+var _refill_button_held: bool = false
 var _fill_style: StyleBoxFlat
+var _health_fill_style: StyleBoxFlat
 
 @onready var _oxygen_bar: ProgressBar = %OxygenBar
 @onready var _oxygen_value: Label = %OxygenValue
+@onready var _health_bar: ProgressBar = %HealthBar
+@onready var _health_value: Label = %HealthValue
 @onready var _circle: Control = %RhythmCircle
 @onready var _result_label: Label = %ResultLabel
 @onready var _choke_label: Label = %ChokeLabel
 @onready var _hint_label: Label = %HintLabel
+@onready var _refill_button: Button = %RefillButton
 
 
 func _ready() -> void:
 	max_oxygen = maxf(max_oxygen, 1.0)
 	starting_oxygen = clampf(starting_oxygen, 0.0, max_oxygen)
+	max_health = maxf(max_health, 1.0)
+	starting_health = clampf(starting_health, 0.0, max_health)
 	oxygen = starting_oxygen
+	health = starting_health
 	_oxygen_bar.max_value = max_oxygen
+	_health_bar.max_value = max_health
 
 	var fill := _oxygen_bar.get_theme_stylebox("fill")
 	if fill is StyleBoxFlat:
 		_fill_style = fill.duplicate()
 		_oxygen_bar.add_theme_stylebox_override("fill", _fill_style)
+
+	var health_fill := _health_bar.get_theme_stylebox("fill")
+	if health_fill is StyleBoxFlat:
+		_health_fill_style = health_fill.duplicate()
+		_health_bar.add_theme_stylebox_override("fill", _health_fill_style)
+
+	_refill_button.button_down.connect(_on_refill_button_down)
+	_refill_button.button_up.connect(_on_refill_button_up)
+	_refill_button.disabled = true
 
 	set_process(false)
 	_reset_visuals()
@@ -85,9 +109,6 @@ func _ready() -> void:
 func start() -> void:
 	if running:
 		return
-	if oxygen <= 0.0:
-		_deplete()
-		return
 
 	_depleted = false
 	running = true
@@ -95,18 +116,20 @@ func start() -> void:
 	_choke_active = false
 	_press_cooldown_left = 0.0
 	_schedule_next_choke()
-	_circle.visible = true
+	_circle.visible = false
+	_refill_button.disabled = false
+	_refill_button.text = "HOLD TO REFILL OXYGEN"
 	_choke_label.text = ""
-	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
-	_update_circle()
+	_hint_label.text = "Click and hold the button to refill oxygen"
 
 
 func stop() -> void:
-	if _depleted:
-		return
 	running = false
 	set_process(false)
 	_choke_active = false
+	_refill_button_held = false
+	_refill_button.disabled = true
+	_refill_button.text = "HOLD TO REFILL OXYGEN"
 	_circle.visible = false
 	_choke_label.text = ""
 	_hint_label.text = "Paused"
@@ -116,6 +139,8 @@ func reset() -> void:
 	running = false
 	set_process(false)
 	_depleted = false
+	_health_depleted = false
+	_refill_button_held = false
 	_choke_active = false
 	_choke_time_left = 0.0
 	_next_choke_in = 0.0
@@ -123,8 +148,10 @@ func reset() -> void:
 	_phase = 0.0
 	drain_multiplier = 1.0
 	oxygen = clampf(starting_oxygen, 0.0, max_oxygen)
+	health = clampf(starting_health, 0.0, max_health)
 	_reset_visuals()
 	oxygen_changed.emit(oxygen)
+	health_changed.emit(health)
 	start()
 
 
@@ -133,14 +160,15 @@ func set_drain_multiplier(multiplier: float) -> void:
 
 
 func apply_damage(amount: float) -> void:
-	if not running or _depleted or amount <= 0.0:
+	if not running or _health_depleted or amount <= 0.0:
 		return
 
-	oxygen = maxf(0.0, oxygen - amount)
-	_update_oxygen_ui()
-	oxygen_changed.emit(oxygen)
-	if oxygen <= 0.0:
-		_deplete()
+	health = maxf(0.0, health - amount)
+	_update_health_ui()
+	health_changed.emit(health)
+	if health <= 0.0:
+		_health_depleted = true
+		health_depleted.emit()
 
 
 func trigger_choke() -> void:
@@ -158,6 +186,9 @@ func _process(delta: float) -> void:
 
 	if _choke_active:
 		_choke_time_left -= delta
+		if _refill_button_held:
+			_finish_choke(true)
+			return
 		if _choke_time_left <= 0.0:
 			_finish_choke(false)
 		return
@@ -166,8 +197,8 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 
-	_phase = fposmod(_phase + delta / maxf(circle_cycle_seconds, 0.1), 1.0)
-	_update_circle()
+	if _refill_button_held:
+		_refill_oxygen(delta)
 
 	if choke_enabled:
 		_next_choke_in -= delta
@@ -175,21 +206,14 @@ func _process(delta: float) -> void:
 			_begin_choke()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not running:
-		return
+func _on_refill_button_down() -> void:
+	_refill_button_held = true
+	_refill_button.text = "REFILLING OXYGEN..."
 
-	var key_event := event as InputEventKey
-	if key_event == null or not key_event.pressed or key_event.echo:
-		return
-	if key_event.physical_keycode != breath_key:
-		return
 
-	get_viewport().set_input_as_handled()
-	if _choke_active:
-		_finish_choke(true)
-	else:
-		_attempt_breath()
+func _on_refill_button_up() -> void:
+	_refill_button_held = false
+	_refill_button.text = "HOLD TO REFILL OXYGEN"
 
 
 func _drain_oxygen(delta: float) -> void:
@@ -198,6 +222,15 @@ func _drain_oxygen(delta: float) -> void:
 	oxygen_changed.emit(oxygen)
 	if oxygen <= 0.0:
 		_deplete()
+
+
+func _refill_oxygen(delta: float) -> void:
+	oxygen = minf(max_oxygen, oxygen + refill_per_second * delta)
+	if oxygen > 0.0:
+		_depleted = false
+		_result_label.visible = false
+	_update_oxygen_ui()
+	oxygen_changed.emit(oxygen)
 
 
 func _attempt_breath() -> void:
@@ -255,7 +288,7 @@ func _begin_choke() -> void:
 	oxygen_changed.emit(oxygen)
 	choke_started.emit()
 	_circle.visible = false
-	_choke_label.text = "CHOKING! Press %s" % _breath_key_text()
+	_choke_label.text = "CHOKING! Click and hold the button"
 	_choke_label.add_theme_color_override("font_color", Color("#f87171"))
 	_hint_label.text = "Gasp within %.1f seconds" % _choke_time_left
 
@@ -280,8 +313,8 @@ func _finish_choke(success: bool) -> void:
 	_update_oxygen_ui()
 	oxygen_changed.emit(oxygen)
 	choke_resolved.emit(success)
-	_circle.visible = true
-	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
+	_circle.visible = false
+	_hint_label.text = "Click and hold the button to refill oxygen"
 
 	if oxygen <= 0.0:
 		_deplete()
@@ -296,15 +329,13 @@ func _deplete() -> void:
 		return
 
 	_depleted = true
-	running = false
 	oxygen = 0.0
-	set_process(false)
-	_choke_active = false
 	_circle.visible = false
 	_choke_label.text = ""
-	_result_label.text = "OUT OF HEALTH"
+	_result_label.text = "OXYGEN EMPTY"
+	_result_label.visible = true
 	_result_label.add_theme_color_override("font_color", Color("#f87171"))
-	_hint_label.text = "reset() to recover"
+	_hint_label.text = "Click and hold the button to refill oxygen"
 	_update_oxygen_ui()
 	oxygen_depleted.emit()
 
@@ -361,15 +392,30 @@ func _update_oxygen_ui() -> void:
 		_fill_style.bg_color = Color("#f87171")
 
 
+func _update_health_ui() -> void:
+	var max_h := maxf(max_health, 1.0)
+	_health_bar.max_value = max_h
+	_health_bar.value = health
+	_health_value.text = str(roundi(health))
+
+	if _health_fill_style == null:
+		return
+
+	var ratio := clampf(health / max_h, 0.0, 1.0)
+	if ratio > 0.5:
+		_health_fill_style.bg_color = Color("#34d399")
+	elif ratio > 0.25:
+		_health_fill_style.bg_color = Color("#fbbf24")
+	else:
+		_health_fill_style.bg_color = Color("#f87171")
+
+
 func _reset_visuals() -> void:
-	_result_label.text = "—"
+	_result_label.text = ""
+	_result_label.visible = false
 	_result_label.add_theme_color_override("font_color", Color(0.72, 0.80, 0.84))
 	_choke_label.text = ""
-	_hint_label.text = "Press %s when the circle touches the ring" % _breath_key_text()
-	_circle.visible = true
+	_hint_label.text = "Click and hold the button to refill oxygen"
+	_circle.visible = false
 	_update_oxygen_ui()
-	_update_circle()
-
-
-func _breath_key_text() -> String:
-	return OS.get_keycode_string(breath_key).to_upper()
+	_update_health_ui()

@@ -24,8 +24,8 @@ memakai InputMap. Scheduler terpisah menentukan kapan request dimulai.
    - Ketik huruf dengan keyboard. Spasi ditampilkan sebagai `␣`.
    - Klik `Cancel Current Request` untuk membatalkan.
    - `Start/Stop/Pause Scheduler` menguji scheduler.
-6. Panel kiri adalah BreathingSystem dengan `breath_key = Shift` khusus test ini.
-   Tekan Shift untuk napas; Space hanya untuk mengetik saat request aktif.
+6. Panel kiri adalah BreathingSystem. Klik dan tahan tombol refill untuk
+   mengisi oksigen; Space hanya untuk mengetik saat request aktif.
 
 Test scene memakai nilai cepat: first delay 2 detik, interval 2–4 detik,
 drain oxygen 0.5/detik, choking dimatikan. Nilai default scheduler tetap
@@ -39,7 +39,7 @@ drain oxygen 0.5/detik, choking dimatikan. Nilai default scheduler tetap
 - Saat `IDLE` atau `RESULT`, tidak ada key yang dikonsumsi.
 - Echo (key held) dan key release diabaikan.
 - Backspace tidak didukung. Salah huruf/Space = satu mistake, progress tidak maju.
-- `breath_key` harus Left Shift di game asli. Jangan biarkan Space.
+- Isi oksigen dengan klik dan tahan tombol refill pada HUD.
 
 ## API typing
 
@@ -99,8 +99,8 @@ Di branch ini modul sudah dipasang ke main:
 
 1. `TypingSystem` dan `RequestScheduler` ada sebagai child root, sebelum
    `GameOverOverlay`, jadi overlay game over tetap di atas.
-2. `BreathingHUD` memakai `breath_key = Shift`. Teks hint breathing membaca
-   key dari `breath_key`, jadi otomatis menulis `SHIFT`.
+2. `BreathingHUD` memakai tombol refill yang diklik dan ditahan untuk mengisi
+   oksigen.
 3. `Script/main.gd` menyambungkan `request_started` (naikkan drain) dan
    `idle_entered` (reset drain), lalu memanggil `_scheduler.start()`.
 4. `typing_drain_multiplier` (default 1.5) bisa diubah di Inspector root MAIN.

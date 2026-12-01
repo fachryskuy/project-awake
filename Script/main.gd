@@ -6,10 +6,7 @@ const DRYNESS_DAMAGE_THRESHOLD := 0.5
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
 
-@export_group("Typing Integration")
-@export var typing_drain_multiplier: float = 1.5
-
-@onready var _breathing: BreathingSystem = $BreathingHUD
+@onready var _breathing: BreathTargetSystem = $BreathingHUD
 @onready var _typing: TypingSystem = $TypingSystem
 @onready var _scheduler: RequestScheduler = $RequestScheduler
 @onready var _game_over: Control = %GameOverOverlay
@@ -29,9 +26,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_background_to_viewport)
 	_fit_background_to_viewport()
 	_breathing.health_depleted.connect(_on_health_depleted)
-	_typing.request_started.connect(_on_typing_request_started)
 	_typing.request_succeeded.connect(_on_food_request_succeeded)
-	_typing.idle_entered.connect(_on_typing_idle)
 	_update_score()
 	_scheduler.start()
 
@@ -78,17 +73,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file("res://Scene/main_menu.tscn")
 
 
-# Future mechanics (typing, eating) scale oxygen drain through this.
-func set_drain_multiplier(multiplier: float) -> void:
-	_breathing.set_drain_multiplier(multiplier)
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
 
-
-func _on_typing_request_started(_index: int, _text: String) -> void:
-	set_drain_multiplier(typing_drain_multiplier)
-
-
-func _on_typing_idle() -> void:
-	set_drain_multiplier(1.0)
+	var mouse_event := event as InputEventMouseButton
+	if not mouse_event.pressed or mouse_event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if (
+		not _left_eye.is_point_open(mouse_event.position)
+		and not _right_eye.is_point_open(mouse_event.position)
+	):
+		return
+	if _breathing.try_hit_target(mouse_event.position):
+		get_viewport().set_input_as_handled()
 
 
 func _on_food_request_succeeded(_index: int) -> void:

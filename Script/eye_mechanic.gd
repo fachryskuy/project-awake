@@ -67,6 +67,21 @@ func is_open() -> bool:
 	return opening > CLOSED_THRESHOLD
 
 
+func is_point_open(screen_position: Vector2) -> bool:
+	var local_position := get_global_transform_with_canvas().affine_inverse() * screen_position
+	if not Rect2(Vector2.ZERO, size).has_point(local_position) or not is_open():
+		return false
+
+	var horizontal_progress := clampf(local_position.x / maxf(size.x, 1.0), 0.0, 1.0)
+	var center_y := size.y * 0.5
+	var lid_travel := size.y * 0.5 * opening
+	var curve_height := size.y * 0.5 * opening * (1.0 - opening)
+	var curve := sin(PI * horizontal_progress)
+	var upper_edge := center_y - lid_travel - curve_height * curve
+	var lower_edge := center_y + lid_travel + curve_height * curve
+	return local_position.y >= upper_edge and local_position.y <= lower_edge
+
+
 func _draw() -> void:
 	var tint_alpha := dryness / 100.0 * MAX_RED_TINT_ALPHA
 	if tint_alpha > 0.0:

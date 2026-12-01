@@ -1,7 +1,6 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://breathing_system/breathing_system.gd" id="1_main"]
-[ext_resource type="Script" path="res://breathing_system/rhythm_circle.gd" id="2_circle"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.0588235, 0.0862745, 0.129412, 0.96)
@@ -54,7 +53,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
 theme_override_font_sizes/font_size = 20
-text = "BREATH"
+text = "BREATHE"
 horizontal_alignment = 1
 
 [node name="OxygenRow" type="HBoxContainer" parent="Margin/VBox"]
@@ -87,35 +86,25 @@ show_percentage = false
 theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
 
-[node name="RhythmCircle" type="Control" parent="Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 220)
+[node name="Spacer" type="Control" parent="Margin/VBox"]
 layout_mode = 2
-size_flags_horizontal = 4
 size_flags_vertical = 3
 mouse_filter = 2
-script = ExtResource("2_circle")
 
-[node name="ResultLabel" type="Label" parent="Margin/VBox"]
+[node name="BreathingButton" type="Button" parent="Margin/VBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 64)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.8, 0.84, 1)
-theme_override_font_sizes/font_size = 24
-text = "—"
-horizontal_alignment = 1
-
-[node name="ChokeLabel" type="Label" parent="Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.976471, 0.443137, 0.443137, 1)
-theme_override_font_sizes/font_size = 15
-horizontal_alignment = 1
+size_flags_horizontal = 4
+focus_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "HOLD TO BREATHE"
 
 [node name="HintLabel" type="Label" parent="Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.65098, 0.701961, 1)
 theme_override_font_sizes/font_size = 12
-text = "Press SPACE when the circle touches the ring"
+text = "Hold the button or SPACE to refill oxygen."
 horizontal_alignment = 1
 autowrap_mode = 2

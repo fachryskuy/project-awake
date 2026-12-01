@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
 [ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="5_scheduler"]
+[ext_resource type="Script" path="res://Script/HealthSystem.gd" id="6_health"]
 
 [node name="MAIN" type="Control" unique_id=1543667033]
 layout_mode = 3
@@ -46,8 +47,10 @@ script = ExtResource("2_eye")
 
 [node name="BreathingHUD" parent="." unique_id=2135037612 instance=ExtResource("3_hud")]
 layout_mode = 1
-circle_cycle_seconds = 3.2
 breath_key = 4194325
+
+[node name="HealthSystem" type="Node" parent="."]
+script = ExtResource("6_health")
 
 [node name="ScoreLabel" type="Label" parent="."]
 unique_name_in_owner = true

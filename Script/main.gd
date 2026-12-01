@@ -1,8 +1,6 @@
 extends Control
 
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
-const DRY_EYE_DAMAGE_PER_SECOND := 5.0
-const DRYNESS_DAMAGE_THRESHOLD := 0.2
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
 
@@ -10,6 +8,7 @@ const FOOD_REQUEST_SCORE := 25
 @export var typing_drain_multiplier: float = 1.5
 
 @onready var _breathing: BreathingSystem = $BreathingHUD
+@onready var _health: HealthSystem = $HealthSystem
 @onready var _typing: TypingSystem = $TypingSystem
 @onready var _scheduler: RequestScheduler = $RequestScheduler
 @onready var _game_over: Control = %GameOverOverlay
@@ -31,6 +30,7 @@ func _ready() -> void:
 	_connect_signals()
 	_update_score()
 	GameManager.start_game()
+	_health.start()
 	_scheduler.start()
 
 
@@ -40,8 +40,10 @@ func _exit_tree() -> void:
 
 
 func _connect_signals() -> void:
-	if not _breathing.oxygen_depleted.is_connected(_on_oxygen_depleted):
-		_breathing.oxygen_depleted.connect(_on_oxygen_depleted)
+	if not _health.health_changed.is_connected(_on_health_changed):
+		_health.health_changed.connect(_on_health_changed)
+	if not _health.health_depleted.is_connected(_on_health_depleted):
+		_health.health_depleted.connect(_on_health_depleted)
 	if not _typing.request_started.is_connected(_on_typing_request_started):
 		_typing.request_started.connect(_on_typing_request_started)
 	if not _typing.request_succeeded.is_connected(_on_food_request_succeeded):
@@ -56,6 +58,9 @@ func _process(delta: float) -> void:
 	if not GameManager.is_playing():
 		return
 
+	_health.set_oxygen_depleted(_breathing.oxygen <= 0.0)
+	_health.set_eye_dryness(maxf(_left_eye.get_dryness_ratio(), _right_eye.get_dryness_ratio()))
+
 	_score_time_accumulator += delta
 	var elapsed_seconds := int(_score_time_accumulator)
 	if elapsed_seconds > 0:
@@ -68,16 +73,6 @@ func _process(delta: float) -> void:
 	var horizontal_offset := (0.5 - mouse_x / viewport_width) * BACKGROUND_PARALLAX_DISTANCE
 	var target_x := _background_origin.x + horizontal_offset
 	_background.position.x = lerpf(_background.position.x, target_x, 1.0 - exp(-10.0 * delta))
-
-	var dry_eye_damage_scale := 0.0
-	var left_dryness := _left_eye.get_dryness_ratio()
-	var right_dryness := _right_eye.get_dryness_ratio()
-	if left_dryness >= DRYNESS_DAMAGE_THRESHOLD:
-		dry_eye_damage_scale += left_dryness
-	if right_dryness >= DRYNESS_DAMAGE_THRESHOLD:
-		dry_eye_damage_scale += right_dryness
-	if dry_eye_damage_scale > 0.0:
-		_breathing.apply_damage(DRY_EYE_DAMAGE_PER_SECOND * dry_eye_damage_scale * delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -127,10 +122,15 @@ func _stop_gameplay() -> void:
 	_scheduler.stop()
 	_typing.cancel_request()
 	_breathing.stop()
+	_health.stop()
 	set_drain_multiplier(1.0)
 
 
-func _on_oxygen_depleted() -> void:
+func _on_health_changed(current: float, maximum: float) -> void:
+	_breathing.set_health_display(current, maximum)
+
+
+func _on_health_depleted() -> void:
 	GameManager.game_over()
 
 

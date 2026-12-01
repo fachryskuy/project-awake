@@ -4,7 +4,8 @@ extends SceneTree
 # GameManager is looked up dynamically because --script files compile before autoload globals exist.
 const TYPING_SCENE := preload("res://typing_system/TypingSystem.tscn")
 const SCHEDULER_SCENE := preload("res://typing_system/RequestScheduler.tscn")
-const BREATHING_SCENE := preload("res://breathing_system/BreathingSystem.tscn")
+const BREATHING_SCENE := preload("res://breathing_system/CompactBreathingHUD.tscn")
+const HEALTH_SCRIPT := preload("res://Script/HealthSystem.gd")
 const MAIN_SCENE := "res://Scene/main.tscn"
 
 var _checks := 0
@@ -24,6 +25,9 @@ func _run_tests() -> void:
 
 	print("== Eye mechanic ==")
 	_test_eye()
+
+	print("== Health ==")
+	_test_health()
 
 	print("== Breathing ==")
 	await _test_breathing()
@@ -98,7 +102,12 @@ func _test_eye() -> void:
 	_check(is_equal_approx(eye.dryness, 5.0), "open eye builds dryness over time")
 
 	eye._set_opening(0.0)
-	_check(eye.dryness == 0.0, "closing an eye resets dryness to zero")
+	_check(eye.dryness == 0.0, "closing an eye instantly resets dryness to zero")
+
+	eye._set_opening(1.0)
+	eye.dryness = 60.0
+	eye._set_opening(0.0)
+	_check(eye.dryness == 0.0, "closing an eye clears accumulated dryness")
 
 	eye._dragging = true
 	var release := InputEventMouseButton.new()
@@ -108,6 +117,7 @@ func _test_eye() -> void:
 	_check(not eye._dragging, "mouse release outside the eye stops dragging")
 
 	eye._dragging = true
+	eye.dryness = 30.0
 	_game_manager.pause_game()
 	_check(not eye._dragging, "pausing cancels an eye drag")
 	var paused_dryness := eye.dryness
@@ -119,35 +129,201 @@ func _test_eye() -> void:
 	eye.free()
 
 
-func _test_breathing() -> void:
-	var breathing: BreathingSystem = BREATHING_SCENE.instantiate()
-	root.add_child(breathing)
-	await _wait_frames(2)
+func _test_health() -> void:
+	_game_manager.start_game()
+	var health: HealthSystem = HEALTH_SCRIPT.new()
+	health.set_process(false)
+	root.add_child(health)
 
-	_check(breathing.running, "breathing auto-starts")
-	var oxygen_before := breathing.oxygen
-	breathing.apply_damage(10.0)
-	_check(breathing.oxygen < oxygen_before, "breathing damage lowers oxygen")
+	var depleted_count := [0]
+	health.health_depleted.connect(func() -> void: depleted_count[0] += 1)
+	health.start()
+	health.set_process(false)
+	_check(health.health == health.starting_health, "health starts at the configured value")
 
-	breathing.choke_enabled = false
-	breathing.trigger_choke()
-	_check(breathing._choke_active, "trigger_choke starts a choke")
-	breathing._finish_choke(true)
-	_check(not breathing._choke_active, "choke resolves")
+	health.set_oxygen_depleted(true)
+	var health_before := health.health
+	health._process(1.0)
+	_check(
+		is_equal_approx(health.health, health_before - health.oxygen_depletion_damage_per_second),
+		"oxygen depletion damages HP over time"
+	)
 
-	breathing.reset()
-	_check(breathing.oxygen == breathing.starting_oxygen, "reset restores starting oxygen")
-	_check(breathing.running, "reset restarts breathing")
+	health.set_oxygen_depleted(false)
+	health_before = health.health
+	health._process(1.0)
+	_check(health.health == health_before, "restoring oxygen stops HP damage")
+
+	var threshold := health.eye_critical_threshold
+	health.set_eye_dryness(threshold - 0.01)
+	health_before = health.health
+	health._process(1.0)
+	_check(health.health == health_before, "eye dryness below the threshold does not damage HP")
+
+	health.set_eye_dryness(threshold)
+	health_before = health.health
+	health._process(1.0)
+	_check(
+		is_equal_approx(health.health, health_before - health.eye_critical_damage_per_second),
+		"critical eye dryness damages HP over time"
+	)
+
+	health.set_eye_dryness(0.0)
+	health_before = health.health
+	health._process(1.0)
+	_check(health.health == health_before, "recovering eye condition stops HP damage")
+
+	health.set_oxygen_depleted(true)
+	health.set_eye_dryness(1.0)
+	health_before = health.health
+	health._process(1.0)
+	var expected_damage := (
+		health.oxygen_depletion_damage_per_second + health.eye_critical_damage_per_second
+	)
+	_check(
+		is_equal_approx(health_before - health.health, expected_damage),
+		"oxygen and eye damage stack"
+	)
 
 	_game_manager.pause_game()
-	var paused_oxygen := breathing.oxygen
-	await _wait_frames(10)
-	_check(breathing.oxygen == paused_oxygen, "breathing timer stops while paused")
+	health_before = health.health
+	health._process(1.0)
+	_check(health.health == health_before, "paused health does not take damage")
 	_game_manager.resume_game()
-	await _wait_frames(30)
-	_check(breathing.oxygen < paused_oxygen, "breathing timer resumes after pause")
+
+	health.stop()
+	health_before = health.health
+	health._process(1.0)
+	_check(health.health == health_before, "stopped health does not take damage")
+	health.start()
+	health.set_process(false)
+
+	health.set_oxygen_depleted(true)
+	health.apply_damage(health.health + 10.0)
+	_check(health.health == 0.0, "HP clamps at zero")
+	_check(depleted_count[0] == 1, "health_depleted emits exactly once")
+	health.apply_damage(10.0)
+	health._process(1.0)
+	_check(depleted_count[0] == 1, "depleted health does not emit again")
+	_check(health.health == 0.0, "HP never becomes negative")
+
+	health.free()
+
+
+func _test_breathing() -> void:
+	_game_manager.start_game()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1152, 648)
+	root.add_child(viewport)
+	var host := Control.new()
+	host.size = Vector2(1152, 648)
+	viewport.add_child(host)
+	var breathing: BreathingSystem = BREATHING_SCENE.instantiate()
+	breathing.auto_start = false
+	breathing.starting_oxygen = 50.0
+	breathing.max_oxygen = 100.0
+	breathing.drain_per_second = 10.0
+	breathing.refill_per_second = 25.0
+	host.add_child(breathing)
+	await _wait_frames(2)
+	breathing.start()
+	breathing.set_process(false)
+
+	_check(breathing.running, "breathing starts")
+	_check(is_equal_approx(breathing.oxygen, 50.0), "breathing starts at the configured oxygen")
+	_check(breathing.find_child("BreathingButton", true, false) != null, "hold-to-breathe button exists")
+	_check(breathing.find_child("RhythmCircle", true, false) == null, "old rhythm circle is gone")
+	_check(not breathing.has_signal("breath_result"), "old rhythm result signal is gone")
+
+	var button: Button = breathing.get_node("%BreathingButton")
+	_check(button != null and not button.disabled, "breathing button is interactable")
+
+	var click_position := button.get_global_rect().get_center()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = click_position
+	press.global_position = click_position
+	viewport.push_input(press)
+	_check(breathing._holding, "mouse press on the button starts refill")
+	var release_click := InputEventMouseButton.new()
+	release_click.button_index = MOUSE_BUTTON_LEFT
+	release_click.pressed = false
+	release_click.position = click_position
+	release_click.global_position = click_position
+	viewport.push_input(release_click)
+	_check(not breathing._holding, "mouse release stops refill")
+
+	var touch_press := InputEventScreenTouch.new()
+	touch_press.index = 0
+	touch_press.pressed = true
+	touch_press.position = click_position
+	viewport.push_input(touch_press)
+	_check(breathing._holding, "touch press on the button starts refill")
+	var touch_release := InputEventScreenTouch.new()
+	touch_release.index = 0
+	touch_release.pressed = false
+	touch_release.position = click_position
+	viewport.push_input(touch_release)
+	_check(not breathing._holding, "touch release stops refill")
+
+	button.button_down.emit()
+	button.button_down.emit()
+	_check(breathing._holding, "repeated hold events keep refill active")
+	breathing._process(1.0)
+	_check(is_equal_approx(breathing.oxygen, 75.0), "holding refills oxygen")
+	button.button_up.emit()
+	breathing._process(1.0)
+	_check(is_equal_approx(breathing.oxygen, 65.0), "releasing stops refill and oxygen drains")
+
+	breathing.oxygen = 95.0
+	breathing._on_hold_started()
+	breathing._process(1.0)
+	_check(breathing.oxygen == 100.0, "oxygen refill clamps at maximum")
+	breathing._on_hold_ended()
+
+	var depleted_count := [0]
+	breathing.oxygen_depleted.connect(func() -> void: depleted_count[0] += 1)
+	breathing.oxygen = 5.0
+	breathing._process(1.0)
+	_check(breathing.oxygen == 0.0, "oxygen drains to zero")
+	_check(depleted_count[0] == 1, "oxygen_depleted emits once at zero")
+	_check(breathing.running, "oxygen zero does not stop breathing")
+	breathing._process(1.0)
+	_check(depleted_count[0] == 1, "oxygen_depleted is not repeated at zero")
+	breathing._on_hold_started()
+	breathing._process(1.0)
+	_check(breathing.oxygen > 0.0, "holding refills after oxygen reaches zero")
+	breathing._on_hold_ended()
+
+	breathing.oxygen = 40.0
+	breathing._on_hold_started()
+	_check(breathing._holding, "hold is active before pause")
+	_game_manager.pause_game()
+	_check(not breathing._holding, "pause releases the hold")
+	breathing._on_hold_started()
+	_check(not breathing._holding, "holding is ignored while paused")
+	breathing._process(1.0)
+	_check(breathing.oxygen == 40.0, "paused breathing does not refill or drain")
+	_game_manager.resume_game()
+	breathing.stop()
+	_check(breathing._hold_button.disabled, "stopping disables the breathing button")
+	breathing.start()
+	breathing.set_process(false)
+	breathing.oxygen = 40.0
+	breathing._on_hold_started()
+	breathing._process(1.0)
+	_check(breathing.oxygen > 40.0, "breathing refills after resume")
+	breathing._on_hold_ended()
+
+	breathing.reset()
+	_check(is_equal_approx(breathing.oxygen, 50.0), "reset restores starting oxygen")
+	_check(breathing.running, "reset restarts breathing")
+	_check(breathing.drain_multiplier == 1.0, "reset restores the drain multiplier")
 
 	breathing.free()
+	host.free()
+	viewport.free()
 
 
 func _test_typing() -> void:
@@ -285,9 +461,12 @@ func _test_main_integration() -> void:
 	_check(main != null and main.name == "MAIN", "main scene loads")
 
 	var breathing: BreathingSystem = main.get_node("BreathingHUD")
+	var health: HealthSystem = main.get_node("HealthSystem")
 	var typing: TypingSystem = main.get_node("TypingSystem")
 	var scheduler: RequestScheduler = main.get_node("RequestScheduler")
 	var overlay: Control = main.get_node("GameOverOverlay")
+	var left_eye: EyeMechanic = main.get_node("EyeSplit/LeftEye")
+	var right_eye: EyeMechanic = main.get_node("EyeSplit/RightEye")
 	await _wait_frames(2)
 
 	_check(_game_manager.is_playing(), "main scene starts in PLAYING")
@@ -295,8 +474,29 @@ func _test_main_integration() -> void:
 	_check(scheduler.is_running(), "main scene starts the scheduler")
 	_check(breathing.running, "main scene starts breathing")
 	_check(not overlay.visible, "game over overlay starts hidden")
+	_check(
+		breathing.oxygen > breathing.starting_oxygen - 1.0,
+		"main scene starts with near-full oxygen"
+	)
+	_check(health.health == health.starting_health, "main scene starts with full HP")
+	_check((breathing.get_node("%HPBar") as ProgressBar).value == health.starting_health, "HP bar shows the starting HP")
+	_check(breathing.find_child("BreathingButton", true, false) != null, "main HUD has a breathing button")
+	_check(breathing.find_child("RhythmCircle", true, false) == null, "main HUD has no rhythm circle")
 
+	main.set_process(false)
+	breathing.set_process(false)
+	health.set_process(false)
+	left_eye.set_process(false)
+	right_eye.set_process(false)
+	typing.set_process(false)
 	scheduler.stop()
+
+	var oxygen_before := breathing.oxygen
+	breathing._on_hold_started()
+	breathing._process(1.0)
+	_check(breathing.oxygen > oxygen_before, "main breathing button refills oxygen")
+	breathing._on_hold_ended()
+
 	scheduler.first_request_delay_seconds = 0.0
 	scheduler.start()
 	await _wait_frames(5)
@@ -315,14 +515,85 @@ func _test_main_integration() -> void:
 	_game_manager._unhandled_key_input(pause_key)
 	_check(_game_manager.is_playing() and not paused, "P resumes gameplay")
 
-	breathing.apply_damage(9999.0)
-	_check(_game_manager.is_game_over(), "oxygen depletion enters GAME_OVER")
+	breathing.oxygen = 0.0
+	main._process(0.1)
+	var hp_before := health.health
+	health._process(1.0)
+	_check(health.health < hp_before, "depleted oxygen damages HP gradually")
+	_check(
+		health.health > 0.0 and _game_manager.is_playing(),
+		"oxygen zero does not trigger game over immediately"
+	)
+
+	breathing.oxygen = breathing.max_oxygen
+	main._process(0.1)
+	hp_before = health.health
+	health._process(1.0)
+	_check(health.health == hp_before, "restoring oxygen stops HP damage")
+
+	left_eye.dryness = 50.0
+	right_eye.dryness = 50.0
+	main._process(0.1)
+	hp_before = health.health
+	health._process(1.0)
+	_check(health.health == hp_before, "eye condition below the threshold does not damage HP")
+
+	left_eye.dryness = 100.0
+	right_eye.dryness = 100.0
+	main._process(0.1)
+	hp_before = health.health
+	health._process(1.0)
+	_check(health.health < hp_before, "critical eye condition damages HP gradually")
+
+	left_eye.dryness = 0.0
+	right_eye.dryness = 0.0
+	main._process(0.1)
+	hp_before = health.health
+	health._process(1.0)
+	_check(health.health == hp_before, "recovering eye condition stops HP damage")
+
+	breathing.oxygen = 0.0
+	left_eye.dryness = 100.0
+	right_eye.dryness = 100.0
+	main._process(0.1)
+	hp_before = health.health
+	health._process(1.0)
+	var expected_damage := (
+		health.oxygen_depletion_damage_per_second + health.eye_critical_damage_per_second
+	)
+	_check(
+		is_equal_approx(hp_before - health.health, expected_damage),
+		"oxygen and eye damage stack in the main scene"
+	)
+
+	_game_manager.pause_game()
+	var paused_oxygen := breathing.oxygen
+	var paused_hp := health.health
+	breathing._process(1.0)
+	health._process(1.0)
+	_check(breathing.oxygen == paused_oxygen, "pause stops oxygen changes")
+	_check(health.health == paused_hp, "pause stops HP damage")
+	_game_manager.resume_game()
+
+	var depleted_count := [0]
+	health.health_depleted.connect(func() -> void: depleted_count[0] += 1)
+	health.apply_damage(health.health + 1.0)
+	_check(health.health == 0.0, "HP reaches zero")
+	_check(depleted_count[0] == 1, "health depletion emits exactly once")
+	_check(_game_manager.is_game_over(), "HP zero enters GAME_OVER")
 	_check(paused, "game over pauses the tree")
 	_check(not scheduler.is_running(), "game over stops the scheduler")
 	_check(not typing.is_active(), "game over stops typing")
 	_check(not breathing.running, "game over stops breathing")
+	_check(not health._active, "game over stops health damage")
 	_check(overlay.visible, "game over overlay becomes visible")
 	_check(not breathing.visible, "breathing HUD hides on game over")
+	_check(breathing._hold_button.disabled, "game over disables the breathing button")
+	var frozen_oxygen := breathing.oxygen
+	breathing._process(1.0)
+	_check(breathing.oxygen == frozen_oxygen, "game over stops oxygen changes")
+	health.apply_damage(10.0)
+	_check(depleted_count[0] == 1, "game over is not triggered twice")
 
 	var old_main := main
 	main._on_retry_pressed()
@@ -338,17 +609,27 @@ func _test_main_integration() -> void:
 	_check(not paused, "retry leaves the tree unpaused")
 
 	breathing = main.get_node("BreathingHUD")
+	health = main.get_node("HealthSystem")
 	typing = main.get_node("TypingSystem")
 	scheduler = main.get_node("RequestScheduler")
 	overlay = main.get_node("GameOverOverlay")
+	left_eye = main.get_node("EyeSplit/LeftEye")
+	right_eye = main.get_node("EyeSplit/RightEye")
 	var score_label: Label = main.get_node("ScoreLabel")
 	await _wait_frames(2)
 	_check(score_label.text == "SCORE 0", "retry resets the score")
+	_check(health.health == health.starting_health, "retry restores HP")
+	_check(
+		breathing.oxygen > breathing.starting_oxygen - 1.0,
+		"retry restores oxygen"
+	)
+	_check(left_eye.dryness == 0.0 and right_eye.dryness == 0.0, "retry resets eye condition")
+	_check((breathing.get_node("%HPBar") as ProgressBar).value == health.starting_health, "retry refreshes the HP bar")
 	_check(scheduler.is_running(), "retry restarts the scheduler")
 	_check(breathing.running, "retry restarts breathing")
 	_check(not overlay.visible, "retry hides the game over overlay")
 
-	breathing.apply_damage(9999.0)
+	breathing._on_hold_started()
 	main._on_menu_pressed()
 	_check(_game_manager.is_transitioning(), "menu enters TRANSITION")
 	_check(not paused, "menu unpauses before changing scene")
@@ -358,7 +639,8 @@ func _test_main_integration() -> void:
 			break
 	main = current_scene
 	_check(main != null and main.name == "MainMenu", "menu returns to the main menu")
-	_check(get_first_node_in_group("typing_system") == null, "menu leaves no typing system")
+	_check(main.find_children("*", "TypingSystem", true, false).is_empty(), "menu leaves no typing system")
 	_check(main.find_children("*", "BreathingSystem", true, false).is_empty(), "menu leaves no breathing system")
+	_check(main.find_children("*", "HealthSystem", true, false).is_empty(), "menu leaves no health system")
 	_check(main.find_children("*", "RequestScheduler", true, false).is_empty(), "menu leaves no scheduler")
 	_check(not paused, "menu leaves the tree unpaused")

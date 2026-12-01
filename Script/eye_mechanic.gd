@@ -23,19 +23,33 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		queue_redraw()
+	elif what == NOTIFICATION_PAUSED:
+		_dragging = false
 
 
 func _process(delta: float) -> void:
-	if is_open() and dryness < MAX_DRYNESS:
-		dryness = minf(dryness + DRYNESS_RATE * delta, MAX_DRYNESS)
-		queue_redraw()
+	if get_tree().paused:
+		return
+
+	if is_open():
+		if dryness < MAX_DRYNESS:
+			dryness = minf(dryness + DRYNESS_RATE * delta, MAX_DRYNESS)
+			queue_redraw()
 
 
 func get_dryness_ratio() -> float:
 	return clampf(dryness / MAX_DRYNESS, 0.0, 1.0)
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_dragging = false
+
+
 func _gui_input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_dragging = true
@@ -56,10 +70,10 @@ func _set_opening(value: float) -> void:
 	var was_open := is_open()
 	opening = value
 	var currently_open := is_open()
-	if not currently_open:
-		dryness = 0.0
 	if was_open != currently_open:
 		eye_open_state_changed.emit(currently_open)
+		if not currently_open:
+			dryness = 0.0
 	queue_redraw()
 
 

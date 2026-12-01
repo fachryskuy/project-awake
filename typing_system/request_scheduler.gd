@@ -31,13 +31,19 @@ func _ready() -> void:
 		push_error("RequestScheduler: assign typing_system or add a TypingSystem to group 'typing_system'.")
 		return
 
-	typing_system.request_succeeded.connect(_on_request_succeeded)
-	typing_system.request_failed.connect(_on_request_failed)
-	typing_system.idle_entered.connect(_on_idle_entered)
+	_connect_typing_system()
 	set_process(false)
-
 	if auto_start:
 		start.call_deferred()
+
+
+func _connect_typing_system() -> void:
+	if not typing_system.request_succeeded.is_connected(_on_request_succeeded):
+		typing_system.request_succeeded.connect(_on_request_succeeded)
+	if not typing_system.request_failed.is_connected(_on_request_failed):
+		typing_system.request_failed.connect(_on_request_failed)
+	if not typing_system.idle_entered.is_connected(_on_idle_entered):
+		typing_system.idle_entered.connect(_on_idle_entered)
 
 
 func start() -> void:
@@ -98,6 +104,8 @@ func get_time_until_next() -> float:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if not _running or _paused or typing_system == null:
 		return
 	if typing_system.is_active():
@@ -120,6 +128,7 @@ func _try_start() -> void:
 		_wait_left = 0.0
 	else:
 		_wait_left = maxf(min_interval_seconds, 1.0)
+		next_request_scheduled.emit(_wait_left, get_next_index())
 		push_warning("RequestScheduler: random food request start was rejected; retrying.")
 
 
@@ -155,8 +164,17 @@ func _choose_next_request_if_missing() -> bool:
 
 
 func _choose_next_request() -> bool:
-	if FoodRequests.REQUESTS.is_empty():
+	var count := FoodRequests.REQUESTS.size()
+	if count == 0:
 		push_error("RequestScheduler: request list is empty.")
 		return false
-	_next_request_index = randi_range(0, FoodRequests.REQUESTS.size() - 1)
+
+	if count == 1 or _next_request_index < 0 or _next_request_index >= count:
+		_next_request_index = randi_range(0, count - 1)
+		return true
+
+	var candidate := randi_range(0, count - 2)
+	if candidate >= _next_request_index:
+		candidate += 1
+	_next_request_index = candidate
 	return true

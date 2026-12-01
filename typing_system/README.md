@@ -150,8 +150,8 @@ TypingSystem (Inspector):
 | `seconds_per_char` | 0.5 | Naik = waktu lebih longgar; turun = lebih menegangkan |
 | `buffer_seconds` | 3.0 | Naik = tambahan waktu tetap; turun = lebih ketat |
 | `max_mistakes` | 3 | Naik = lebih toleran; 0 = salah sekali langsung gagal |
-| `ui_position` | (256, 96) | Posisi kiri-atas panel di layar |
-| `fade_seconds` | 0.15 | Durasi fade-in; 0 = langsung muncul |
+| `ui_position` | (40, 184) | Posisi kiri-atas panel di layar |
+| `fade_seconds` | 0.15 | Durasi fade-in dan fade-out; 0 = langsung |
 | `result_display_seconds` | 1.4 | Lama pesan sukses/gagal sebelum idle |
 
 RequestScheduler (Inspector):
@@ -171,12 +171,12 @@ Isi > 0 untuk waktu khusus request itu (detik).
 
 - Saat scene load: panel request tidak terlihat, typing idle, scheduler stopped.
 - Klik request 0: panel muncul, timer jalan, sentence tampil.
-- Ketik benar: huruf yang sudah diketik hijau, karakter berikutnya disorot.
+- Ketik benar: huruf yang sudah diketik hijau zaitun redup, karakter berikutnya disorot.
 - Salah huruf/Space: mistake bertambah, progress tidak maju.
-- Salah melebihi `max_mistakes`: `request_failed` reason `too_many_mistakes`.
+- Salah mencapai `max_mistakes` (atau salah pertama saat nilainya 0): `request_failed` reason `too_many_mistakes`.
 - Diamkan sampai waktu habis: `request_failed` reason `timeout`.
 - Sukses/gagal: pesan tampil, lalu panel hilang dan `idle_entered`.
-- Cancel: panel langsung hilang, tidak ada succeeded/failed.
+- Cancel: panel memudar lalu hilang, tidak ada succeeded/failed.
 - Start request saat aktif: ditolak (`start_request` false).
 - Tekan Shift saat request aktif: breathing bereaksi, mistake typing tidak bertambah.
 - Tekan Space saat request aktif: typing bereaksi, breathing tidak bereaksi.
@@ -195,6 +195,8 @@ Isi > 0 untuk waktu khusus request itu (detik).
 - Modul tidak memanggil sistem lain. Semua efek ke gameplay lewat signal.
 - Modul tidak memakai InputMap dan tidak bergantung pada breathing.
 - Semua Control modul memakai `mouse_filter = IGNORE` dan tidak mengambil focus.
+- Panel memakai posisi tetap dari `ui_position`; tidak ada posisi atau perataan acak saat request mulai.
 - Teks request wajib lowercase a-z dan spasi; karakter lain tidak bisa diketik.
-- Scheduler memilih setiap request dari `REQUESTS` secara acak. Jika request
-  gagal dan `repeat_food_on_fail = true`, request yang sama dicoba lagi.
+- Scheduler memilih setiap request dari `REQUESTS` secara acak dan tidak
+  memilih request yang sama dua kali berturut-turut selama ada alternatif.
+  Jika `repeat_food_on_fail = true`, request yang gagal memang diulang.

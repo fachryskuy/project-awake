@@ -150,6 +150,8 @@ func trigger_choke() -> void:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if not running:
 		return
 
@@ -176,7 +178,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not running:
+	if not running or get_tree().paused:
 		return
 
 	var key_event := event as InputEventKey

@@ -18,7 +18,7 @@ const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 @export var max_mistakes: int = 3
 
 @export_group("UI")
-@export var ui_position: Vector2 = Vector2(256, 96):
+@export var ui_position: Vector2 = Vector2(40, 184):
 	set(value):
 		ui_position = value
 		if is_node_ready():
@@ -34,6 +34,7 @@ var _mistakes: int = 0
 var _time_total: float = 0.0
 var _time_left: float = 0.0
 var _result_left: float = 0.0
+var _last_wrong: bool = false
 var _fade_tween: Tween
 var _flash_tween: Tween
 var _fill_style: StyleBoxFlat
@@ -42,8 +43,10 @@ var _fill_style: StyleBoxFlat
 @onready var _time_bar: ProgressBar = %TimeBar
 @onready var _time_label: Label = %TimeLabel
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
+@onready var _hint_label: Label = %HintLabel
 @onready var _mistake_label: Label = %MistakeLabel
 @onready var _result_label: Label = %ResultLabel
+@onready var _slip_number: Label = %SlipNumber
 @onready var _screen_flash: ColorRect = %ScreenFlash
 
 
@@ -51,10 +54,12 @@ func _ready() -> void:
 	_panel.position = ui_position
 	_panel.visible = false
 	_panel.modulate.a = 0.0
-	_screen_flash.modulate.a = 0.0
+	_hint_label.visible = true
+	_result_label.visible = false
 	_result_label.text = ""
 	_time_label.text = ""
 	_mistake_label.text = ""
+	_screen_flash.modulate.a = 0.0
 	set_process(false)
 
 	var fill := _time_bar.get_theme_stylebox("fill")
@@ -64,6 +69,8 @@ func _ready() -> void:
 
 
 func start_request(index: int) -> bool:
+	if get_tree().paused:
+		return false
 	if _state != State.IDLE:
 		return false
 	if index < 0 or index >= FoodRequests.REQUESTS.size():
@@ -85,20 +92,21 @@ func _begin_request(index: int, text: String, time_override: float) -> bool:
 	_text = text
 	_typed_count = 0
 	_mistakes = 0
+	_last_wrong = false
 	var computed_time := text.length() * maxf(seconds_per_char, 0.0) + maxf(buffer_seconds, 0.0)
 	_time_total = time_override if time_override > 0.0 else computed_time
 	_time_total = maxf(_time_total, 0.1)
 	_time_left = _time_total
 	_result_left = 0.0
 	_state = State.TYPING
-	_sentence_label.horizontal_alignment = (
-		HORIZONTAL_ALIGNMENT_LEFT if randf() < 0.5 else HORIZONTAL_ALIGNMENT_RIGHT
-	)
 
-	_panel.position = _random_panel_position()
+	_panel.position = ui_position
 	_panel.visible = true
 	_panel.modulate.a = 0.0
+	_hint_label.visible = true
+	_result_label.visible = false
 	_result_label.text = ""
+	_slip_number.text = "No. %02d" % (index + 1)
 	_update_ui()
 	_emit_time()
 	set_process(true)
@@ -145,6 +153,9 @@ func get_typed_count() -> int:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+
 	if _state == State.TYPING:
 		_time_left = maxf(_time_left - delta, 0.0)
 		_update_time_ui()
@@ -158,7 +169,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _state != State.TYPING:
+	if _state != State.TYPING or get_tree().paused:
 		return
 
 	var key_event := event as InputEventKey
@@ -184,16 +195,17 @@ func _character_from_physical(code: Key) -> String:
 func _handle_character(character: String) -> void:
 	if _text.substr(_typed_count, 1) == character:
 		_typed_count += 1
-		_flash(Color("#34d399"), 0.06)
+		_last_wrong = false
 		_update_ui()
 		if _typed_count >= _text.length():
 			_finish(true, "")
 	else:
 		_mistakes += 1
+		_last_wrong = true
 		mistake_made.emit(_mistakes, max_mistakes)
-		_flash(Color("#f87171"), 0.14)
+		_flash(Color("#b5654f"), 0.06)
 		_update_ui()
-		if _mistakes > max_mistakes:
+		if max_mistakes <= 0 or _mistakes >= max_mistakes:
 			_finish(false, "too_many_mistakes")
 
 
@@ -204,16 +216,18 @@ func _finish(success: bool, reason: String) -> void:
 	_state = State.RESULT
 	_result_left = maxf(result_display_seconds, 0.0)
 	_update_time_ui()
+	_hint_label.visible = false
+	_result_label.visible = true
 
 	if success:
-		_result_label.text = "ORDER SENT!"
-		_result_label.add_theme_color_override("font_color", Color("#34d399"))
-		_flash(Color("#34d399"), 0.12)
+		_result_label.text = "Permintaan terkirim."
+		_result_label.add_theme_color_override("font_color", Color("#4d694d"))
+		_flash(Color("#d9c8a6"), 0.05)
 		request_succeeded.emit(_index)
 	else:
-		_result_label.text = "FAILED: " + _reason_text(reason)
-		_result_label.add_theme_color_override("font_color", Color("#f87171"))
-		_flash(Color("#f87171"), 0.16)
+		_result_label.text = "Gagal: %s." % _reason_text(reason)
+		_result_label.add_theme_color_override("font_color", Color("#9e4d40"))
+		_flash(Color("#b5654f"), 0.08)
 		request_failed.emit(_index, reason)
 
 	if _result_left <= 0.0:
@@ -223,43 +237,63 @@ func _finish(success: bool, reason: String) -> void:
 func _reason_text(reason: String) -> String:
 	match reason:
 		"too_many_mistakes":
-			return "TOO MANY MISTAKES"
+			return "terlalu banyak kesalahan"
 		"timeout":
-			return "TIME OUT"
+			return "waktu habis"
 		_:
-			return reason.to_upper()
+			return reason.replace("_", " ")
 
 
 func _hide_and_idle() -> void:
 	_state = State.IDLE
 	set_process(false)
 	_kill_fade()
-	_panel.visible = false
-	_panel.modulate.a = 0.0
-	_result_label.text = ""
 	_index = -1
 	_text = ""
 	idle_entered.emit()
+
+	if not _panel.visible:
+		return
+	if fade_seconds <= 0.0:
+		_panel.visible = false
+		_panel.modulate.a = 0.0
+		return
+
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_panel, "modulate:a", 0.0, fade_seconds)
+	_fade_tween.tween_callback(_panel.hide)
 
 
 func _update_ui() -> void:
 	_sentence_label.text = _build_sentence_bbcode()
 	_mistake_label.text = _build_mistake_text()
+	_mistake_label.add_theme_color_override(
+		"font_color",
+		Color("#9c4f42") if _mistakes > 0 else Color("#6b5d4a")
+	)
 	_update_time_ui()
 
 
 func _update_time_ui() -> void:
-	_time_label.text = "%.1fs" % _time_left
+	_time_label.text = "sisa %d dtk" % ceili(_time_left)
 	var ratio := _time_left / maxf(_time_total, 0.001)
 	_time_bar.value = clampf(ratio, 0.0, 1.0)
 	if _fill_style == null:
 		return
+
+	var bar_color: Color
+	var text_color: Color
 	if ratio > 0.5:
-		_fill_style.bg_color = Color("#34d399")
+		bar_color = Color("#6f6657")
+		text_color = Color("#6b5d4a")
 	elif ratio > 0.25:
-		_fill_style.bg_color = Color("#fbbf24")
+		bar_color = Color("#7e5a2a")
+		text_color = Color("#7e5a2a")
 	else:
-		_fill_style.bg_color = Color("#f87171")
+		bar_color = Color("#8e4034")
+		text_color = Color("#9e4a3d")
+	_fill_style.bg_color = bar_color
+	_time_label.add_theme_color_override("font_color", text_color)
 
 
 func _build_sentence_bbcode() -> String:
@@ -269,10 +303,11 @@ func _build_sentence_bbcode() -> String:
 		next = _display_chars(_text.substr(_typed_count, 1))
 	var rest := _display_chars(_text.substr(_typed_count + 1))
 
-	var out := "[color=#34d399]" + typed + "[/color]"
+	var highlighted_bg := "#c28c78" if _last_wrong else "#d6c299"
+	var out := "[color=#495842]" + typed + "[/color]"
 	if next != "":
-		out += "[bgcolor=#fbbf24][color=#0b1220]" + next + "[/color][/bgcolor]"
-	out += "[color=#8fa6b3]" + rest + "[/color]"
+		out += "[bgcolor=%s][color=#3b3329]%s[/color][/bgcolor]" % [highlighted_bg, next]
+	out += "[color=#8c7d66]" + rest + "[/color]"
 	return out
 
 
@@ -280,19 +315,16 @@ func _display_chars(value: String) -> String:
 	return value.replace(" ", "␣")
 
 
-func _random_panel_position() -> Vector2:
-	var max_position := get_viewport_rect().size - _panel.size
-	return Vector2(
-		randf_range(0.0, maxf(max_position.x, 0.0)),
-		randf_range(0.0, maxf(max_position.y, 0.0))
-	)
-
-
 func _build_mistake_text() -> String:
+	if max_mistakes <= 0:
+		return "salah %d" % _mistakes
 	var marks := ""
-	for i in range(maxi(max_mistakes, 0)):
+	for i in range(max_mistakes):
 		marks += "✕" if i < _mistakes else "○"
-	return "Mistakes %d/%d  %s" % [_mistakes, max_mistakes, marks]
+	var count_text := "%d/%d" % [_mistakes, max_mistakes]
+	if _mistakes > max_mistakes:
+		count_text = str(_mistakes)
+	return "salah %s   %s" % [count_text, marks]
 
 
 func _emit_time() -> void:

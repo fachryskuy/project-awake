@@ -26,16 +26,36 @@ var _score_time_accumulator := 0.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	add_to_group("gameplay")
 	_background_origin = _background.position
-	_breathing.oxygen_depleted.connect(_on_oxygen_depleted)
-	_typing.request_started.connect(_on_typing_request_started)
-	_typing.request_succeeded.connect(_on_food_request_succeeded)
-	_typing.idle_entered.connect(_on_typing_idle)
+	_connect_signals()
 	_update_score()
+	GameManager.start_game()
 	_scheduler.start()
 
 
+func _exit_tree() -> void:
+	if GameManager.state_changed.is_connected(_on_game_state_changed):
+		GameManager.state_changed.disconnect(_on_game_state_changed)
+
+
+func _connect_signals() -> void:
+	if not _breathing.oxygen_depleted.is_connected(_on_oxygen_depleted):
+		_breathing.oxygen_depleted.connect(_on_oxygen_depleted)
+	if not _typing.request_started.is_connected(_on_typing_request_started):
+		_typing.request_started.connect(_on_typing_request_started)
+	if not _typing.request_succeeded.is_connected(_on_food_request_succeeded):
+		_typing.request_succeeded.connect(_on_food_request_succeeded)
+	if not _typing.idle_entered.is_connected(_on_typing_idle):
+		_typing.idle_entered.connect(_on_typing_idle)
+	if not GameManager.state_changed.is_connected(_on_game_state_changed):
+		GameManager.state_changed.connect(_on_game_state_changed)
+
+
 func _process(delta: float) -> void:
+	if not GameManager.is_playing():
+		return
+
 	_score_time_accumulator += delta
 	var elapsed_seconds := int(_score_time_accumulator)
 	if elapsed_seconds > 0:
@@ -62,7 +82,8 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		get_tree().change_scene_to_file("res://Scene/main_menu.tscn")
+		get_viewport().set_input_as_handled()
+		_return_to_menu()
 
 
 # Future mechanics (typing, eating) scale oxygen drain through this.
@@ -88,18 +109,40 @@ func _update_score() -> void:
 	_game_over_score.text = "Score: %d" % _score
 
 
+func _on_game_state_changed(new_state: int, _previous_state: int) -> void:
+	match new_state:
+		GameManager.State.PLAYING:
+			_game_over.visible = false
+			_breathing.visible = true
+		GameManager.State.GAME_OVER:
+			_stop_gameplay()
+			_update_score()
+			_game_over.visible = true
+			_breathing.visible = false
+		GameManager.State.TRANSITION:
+			_stop_gameplay()
+
+
+func _stop_gameplay() -> void:
+	_scheduler.stop()
+	_typing.cancel_request()
+	_breathing.stop()
+	set_drain_multiplier(1.0)
+
+
 func _on_oxygen_depleted() -> void:
-	_breathing.visible = false
-	_update_score()
-	_game_over.visible = true
-	get_tree().paused = true
+	GameManager.game_over()
 
 
 func _on_retry_pressed() -> void:
-	get_tree().paused = false
+	GameManager.restart_game()
 	get_tree().reload_current_scene()
 
 
 func _on_menu_pressed() -> void:
-	get_tree().paused = false
+	_return_to_menu()
+
+
+func _return_to_menu() -> void:
+	GameManager.return_to_menu()
 	get_tree().change_scene_to_file("res://Scene/main_menu.tscn")

@@ -19,6 +19,9 @@ var _paused := false
 var _wait_left := 0.0
 var _next_request_index := -1
 var _successes := 0
+var _interval_multiplier := 1.0
+var _recovery_multiplier := 1.0
+var _last_request_failed := false
 
 
 func _ready() -> void:
@@ -54,6 +57,7 @@ func start() -> void:
 
 	_running = true
 	_paused = false
+	_last_request_failed = false
 	if typing_system.is_active():
 		_wait_left = 0.0
 	else:
@@ -74,6 +78,9 @@ func reset() -> void:
 	_wait_left = 0.0
 	_next_request_index = -1
 	_successes = 0
+	_interval_multiplier = 1.0
+	_recovery_multiplier = 1.0
+	_last_request_failed = false
 	set_process(false)
 	if typing_system != null and typing_system.is_active():
 		typing_system.cancel_request()
@@ -93,6 +100,22 @@ func is_paused() -> bool:
 
 func get_success_count() -> int:
 	return _successes
+
+
+func set_interval_multiplier(multiplier: float) -> void:
+	_interval_multiplier = clampf(multiplier, 0.25, 2.0)
+
+
+func get_interval_multiplier() -> float:
+	return _interval_multiplier
+
+
+func set_recovery_multiplier(multiplier: float) -> void:
+	_recovery_multiplier = clampf(multiplier, 1.0, 2.0)
+
+
+func get_recovery_multiplier() -> float:
+	return _recovery_multiplier
 
 
 func get_next_index() -> int:
@@ -127,18 +150,20 @@ func _try_start() -> void:
 	if started:
 		_wait_left = 0.0
 	else:
-		_wait_left = maxf(min_interval_seconds, 1.0)
+		_wait_left = maxf(min_interval_seconds * _interval_multiplier, 1.0)
 		next_request_scheduled.emit(_wait_left, get_next_index())
 		push_warning("RequestScheduler: random food request start was rejected; retrying.")
 
 
 func _on_request_succeeded(_index: int) -> void:
 	_successes += 1
+	_last_request_failed = false
 	if not _choose_next_request():
 		stop()
 
 
 func _on_request_failed(_index: int, _reason: String) -> void:
+	_last_request_failed = true
 	if not repeat_food_on_fail:
 		if not _choose_next_request():
 			stop()
@@ -151,9 +176,11 @@ func _on_idle_entered() -> void:
 		stop()
 		return
 
-	var low := maxf(min_interval_seconds, 0.0)
-	var high := maxf(max_interval_seconds, low)
+	var recovery := _recovery_multiplier if _last_request_failed else 1.0
+	var low := maxf(min_interval_seconds * _interval_multiplier * recovery, 0.0)
+	var high := maxf(max_interval_seconds * _interval_multiplier * recovery, low)
 	_wait_left = randf_range(low, high)
+	_last_request_failed = false
 	next_request_scheduled.emit(_wait_left, get_next_index())
 
 

@@ -11,6 +11,7 @@ const FOOD_REQUEST_SCORE := 25
 @onready var _health: HealthSystem = $HealthSystem
 @onready var _typing: TypingSystem = $TypingSystem
 @onready var _scheduler: RequestScheduler = $RequestScheduler
+@onready var _difficulty: DifficultyDirector = $DifficultyDirector
 @onready var _game_over: Control = %GameOverOverlay
 @onready var _game_over_score: Label = %GameOverScoreLabel
 @onready var _score_label: Label = %ScoreLabel
@@ -21,6 +22,7 @@ const FOOD_REQUEST_SCORE := 25
 var _background_origin: Vector2
 var _score := 0
 var _score_time_accumulator := 0.0
+var _typing_drain_active := false
 
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 	GameManager.start_game()
 	_health.start()
 	_scheduler.start()
+	_difficulty.start()
+	_apply_difficulty()
 
 
 func _exit_tree() -> void:
@@ -48,8 +52,12 @@ func _connect_signals() -> void:
 		_typing.request_started.connect(_on_typing_request_started)
 	if not _typing.request_succeeded.is_connected(_on_food_request_succeeded):
 		_typing.request_succeeded.connect(_on_food_request_succeeded)
+	if not _typing.request_failed.is_connected(_on_food_request_failed):
+		_typing.request_failed.connect(_on_food_request_failed)
 	if not _typing.idle_entered.is_connected(_on_typing_idle):
 		_typing.idle_entered.connect(_on_typing_idle)
+	if not _difficulty.difficulty_changed.is_connected(_on_difficulty_changed):
+		_difficulty.difficulty_changed.connect(_on_difficulty_changed)
 	if not GameManager.state_changed.is_connected(_on_game_state_changed):
 		GameManager.state_changed.connect(_on_game_state_changed)
 
@@ -60,6 +68,10 @@ func _process(delta: float) -> void:
 
 	_health.set_oxygen_depleted(_breathing.oxygen <= 0.0)
 	_health.set_eye_dryness(maxf(_left_eye.get_dryness_ratio(), _right_eye.get_dryness_ratio()))
+	_difficulty.update_vitals(
+		_health.health / maxf(_health.max_health, 0.001),
+		_breathing.oxygen / maxf(_breathing.max_oxygen, 0.001)
+	)
 
 	_score_time_accumulator += delta
 	var elapsed_seconds := int(_score_time_accumulator)
@@ -87,16 +99,41 @@ func set_drain_multiplier(multiplier: float) -> void:
 
 
 func _on_typing_request_started(_index: int, _text: String) -> void:
-	set_drain_multiplier(typing_drain_multiplier)
+	_typing_drain_active = true
+	_difficulty.set_challenge_active(true)
+	_apply_difficulty()
 
 
 func _on_typing_idle() -> void:
-	set_drain_multiplier(1.0)
+	_typing_drain_active = false
+	_difficulty.set_challenge_active(false)
+	_apply_difficulty()
 
 
 func _on_food_request_succeeded(_index: int) -> void:
+	_difficulty.record_request_result(true)
 	_score += FOOD_REQUEST_SCORE
 	_update_score()
+
+
+func _on_food_request_failed(_index: int, _reason: String) -> void:
+	_difficulty.record_request_result(false)
+
+
+func _on_difficulty_changed(_score: float, _phase: int) -> void:
+	_apply_difficulty()
+
+
+func _apply_difficulty() -> void:
+	if _difficulty == null:
+		return
+	var drain_multiplier := _difficulty.get_oxygen_drain_multiplier()
+	if _typing_drain_active:
+		drain_multiplier *= typing_drain_multiplier
+	_breathing.set_drain_multiplier(drain_multiplier)
+	_breathing.set_refill_multiplier(_difficulty.get_oxygen_refill_multiplier())
+	_scheduler.set_interval_multiplier(_difficulty.get_request_interval_multiplier())
+	_scheduler.set_recovery_multiplier(_difficulty.get_recovery_multiplier())
 
 
 func _update_score() -> void:
@@ -119,11 +156,15 @@ func _on_game_state_changed(new_state: int, _previous_state: int) -> void:
 
 
 func _stop_gameplay() -> void:
+	_difficulty.stop()
 	_scheduler.stop()
 	_typing.cancel_request()
+	_typing_drain_active = false
+	_difficulty.set_challenge_active(false)
 	_breathing.stop()
 	_health.stop()
-	set_drain_multiplier(1.0)
+	_breathing.set_drain_multiplier(1.0)
+	_breathing.set_refill_multiplier(1.0)
 
 
 func _on_health_changed(current: float, maximum: float) -> void:

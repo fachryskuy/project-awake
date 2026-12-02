@@ -64,6 +64,15 @@ func _wait_frames(count: int) -> void:
 		await process_frame
 
 
+func _set_key_pressed(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _test_game_state() -> void:
 	_game_manager.start_game()
 	_check(_game_manager.is_playing(), "start_game enters PLAYING")
@@ -280,7 +289,52 @@ func _test_breathing() -> void:
 	breathing._on_hold_started()
 	breathing._process(1.0)
 	_check(breathing.oxygen == 100.0, "oxygen refill clamps at maximum")
+	_check(not breathing._holding, "reaching maximum oxygen stops the hold")
+	_check(breathing.requires_release, "reaching maximum oxygen requires an input release")
+	_check(
+		breathing._hint_label.text == "Release to breathe again.",
+		"the HUD asks for a release after maximum oxygen"
+	)
+	var held_oxygen := breathing.oxygen
+	breathing._process(1.0)
+	_check(breathing.oxygen < held_oxygen, "oxygen drains while the held button stays down")
+	_check(breathing.requires_release, "continuing to hold the button does not re-arm breathing")
+	breathing._process(1.0)
+	_check(breathing.oxygen < held_oxygen, "oxygen falls below maximum while the button stays down")
+	_check(breathing.requires_release, "falling below maximum does not resume breathing")
 	breathing._on_hold_ended()
+	_check(not breathing.requires_release, "releasing the button re-arms breathing")
+	var below_max := breathing.oxygen
+	breathing._on_hold_started()
+	breathing._process(1.0)
+	_check(breathing.oxygen > below_max, "a new button press after release refills oxygen")
+	breathing._on_hold_ended()
+
+	breathing.breath_key = KEY_SHIFT
+	breathing.oxygen = 50.0
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(breathing.oxygen > 50.0, "holding Shift refills oxygen")
+	breathing.oxygen = 95.0
+	breathing._process(1.0)
+	_check(breathing.oxygen == 100.0, "holding Shift reaches maximum oxygen")
+	_check(breathing.requires_release, "keyboard maximum requires an input release")
+	var keyboard_held_oxygen := breathing.oxygen
+	breathing._process(1.0)
+	_check(breathing.oxygen < keyboard_held_oxygen, "oxygen drains while Shift stays held")
+	_check(breathing.requires_release, "held Shift does not re-arm breathing after maximum")
+	breathing._process(1.0)
+	_check(breathing.oxygen < keyboard_held_oxygen, "oxygen falls below maximum while Shift stays held")
+	_check(breathing.requires_release, "falling below maximum does not resume held Shift breathing")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
+	_check(not breathing.requires_release, "releasing Shift re-arms breathing")
+	var keyboard_before_press := breathing.oxygen
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(breathing.oxygen > keyboard_before_press, "pressing Shift again refills oxygen")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
 
 	var depleted_count := [0]
 	breathing.oxygen_depleted.connect(func() -> void: depleted_count[0] += 1)
@@ -316,10 +370,47 @@ func _test_breathing() -> void:
 	_check(breathing.oxygen > 40.0, "breathing refills after resume")
 	breathing._on_hold_ended()
 
+	breathing.oxygen = 40.0
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(breathing.oxygen > 40.0, "Shift refills before pause")
+	_game_manager.pause_game()
+	_check(breathing._keyboard_locked, "pause locks the held Shift input")
+	var paused_keyboard_oxygen := breathing.oxygen
+	breathing._process(1.0)
+	_check(breathing.oxygen == paused_keyboard_oxygen, "pause freezes oxygen while Shift is held")
+	_game_manager.resume_game()
+	breathing._process(1.0)
+	_check(breathing.oxygen < paused_keyboard_oxygen, "still-held Shift does not refill after resume")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(breathing.oxygen > paused_keyboard_oxygen, "a fresh Shift press refills after resume")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
+
 	breathing.reset()
 	_check(is_equal_approx(breathing.oxygen, 50.0), "reset restores starting oxygen")
 	_check(breathing.running, "reset restarts breathing")
 	_check(breathing.drain_multiplier == 1.0, "reset restores the drain multiplier")
+
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	breathing.reset()
+	_check(breathing.requires_release, "reset while Shift is held requires a release")
+	breathing._process(1.0)
+	_check(breathing.oxygen <= breathing.starting_oxygen, "reset while Shift is held does not resume refill")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(
+		breathing.oxygen > breathing.starting_oxygen,
+		"breathing resumes after release and repress following reset"
+	)
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
 
 	breathing.free()
 	host.free()
@@ -464,6 +555,7 @@ func _test_main_integration() -> void:
 	var health: HealthSystem = main.get_node("HealthSystem")
 	var typing: TypingSystem = main.get_node("TypingSystem")
 	var scheduler: RequestScheduler = main.get_node("RequestScheduler")
+	var director: DifficultyDirector = main.get_node_or_null("DifficultyDirector")
 	var overlay: Control = main.get_node("GameOverOverlay")
 	var left_eye: EyeMechanic = main.get_node("EyeSplit/LeftEye")
 	var right_eye: EyeMechanic = main.get_node("EyeSplit/RightEye")
@@ -482,6 +574,42 @@ func _test_main_integration() -> void:
 	_check((breathing.get_node("%HPBar") as ProgressBar).value == health.starting_health, "HP bar shows the starting HP")
 	_check(breathing.find_child("BreathingButton", true, false) != null, "main HUD has a breathing button")
 	_check(breathing.find_child("RhythmCircle", true, false) == null, "main HUD has no rhythm circle")
+	_check(director != null, "main scene has a difficulty director")
+	if director != null:
+		_check(director.is_active(), "difficulty director starts active")
+		_check(director.get_survival_time() < 1.0, "difficulty survival time starts near zero")
+		_check(
+			is_equal_approx(director.get_difficulty_score(), director.min_difficulty),
+			"main scene starts at minimum difficulty"
+		)
+		_check(director.get_phase_name() == "early", "main scene starts in the early phase")
+		_check(breathing.drain_multiplier == 1.0, "main breathing starts with neutral drain scaling")
+		_check(breathing.refill_multiplier == 1.0, "main breathing starts with neutral refill scaling")
+		_check(scheduler.get_interval_multiplier() == 1.0, "main scheduler starts with neutral interval scaling")
+
+		director.early_game_duration = 0.0
+		director.mid_game_duration = 0.0
+		director.late_game_ramp_duration = 0.1
+		director.difficulty_change_rate_per_second = 100.0
+		director.start()
+		director._process(0.2)
+		_check(
+			is_equal_approx(breathing.drain_multiplier, director.max_oxygen_drain_multiplier),
+			"difficulty changes reach the oxygen drain rate"
+		)
+		_check(
+			is_equal_approx(breathing.refill_multiplier, director.min_oxygen_refill_multiplier),
+			"difficulty changes reach the oxygen refill rate"
+		)
+		_check(
+			is_equal_approx(scheduler.get_interval_multiplier(), director.min_request_interval_multiplier),
+			"difficulty changes reach the request interval"
+		)
+		director.early_game_duration = 60.0
+		director.mid_game_duration = 90.0
+		director.late_game_ramp_duration = 150.0
+		director.difficulty_change_rate_per_second = 0.04
+		director.start()
 
 	main.set_process(false)
 	breathing.set_process(false)
@@ -502,6 +630,18 @@ func _test_main_integration() -> void:
 	await _wait_frames(5)
 	_check(typing.is_active(), "main scheduler starts a request through normal processing")
 	typing.cancel_request()
+
+	if director != null:
+		var failure_started := typing.start_request(0)
+		_check(failure_started, "typing can start for the director failure check")
+		if failure_started:
+			for _index in range(typing.max_mistakes):
+				typing._handle_character("z")
+			_check(
+				director.get_recent_success_rate() == 0.0,
+				"failed food requests reach the difficulty director"
+			)
+			typing._hide_and_idle()
 
 	var pause_key := InputEventKey.new()
 	pause_key.physical_keycode = KEY_P
@@ -569,12 +709,29 @@ func _test_main_integration() -> void:
 	_game_manager.pause_game()
 	var paused_oxygen := breathing.oxygen
 	var paused_hp := health.health
+	var paused_survival := 0.0
+	if director != null:
+		paused_survival = director.get_survival_time()
+		director._process(1.0)
 	breathing._process(1.0)
 	health._process(1.0)
 	_check(breathing.oxygen == paused_oxygen, "pause stops oxygen changes")
 	_check(health.health == paused_hp, "pause stops HP damage")
+	if director != null:
+		_check(
+			is_equal_approx(director.get_survival_time(), paused_survival),
+			"pause freezes difficulty survival time"
+		)
 	_game_manager.resume_game()
+	if director != null:
+		director._process(1.0)
+		_check(
+			director.get_survival_time() > paused_survival,
+			"resume continues difficulty survival time"
+		)
 
+	breathing._on_hold_started()
+	_check(breathing._holding, "breathing hold is active before game over")
 	var depleted_count := [0]
 	health.health_depleted.connect(func() -> void: depleted_count[0] += 1)
 	health.apply_damage(health.health + 1.0)
@@ -585,7 +742,18 @@ func _test_main_integration() -> void:
 	_check(not scheduler.is_running(), "game over stops the scheduler")
 	_check(not typing.is_active(), "game over stops typing")
 	_check(not breathing.running, "game over stops breathing")
+	_check(not breathing._holding, "game over clears the active breathing hold")
 	_check(not health._active, "game over stops health damage")
+	if director != null:
+		_check(not director.is_active(), "game over stops the difficulty director")
+		var game_over_survival := director.get_survival_time()
+		director._process(1.0)
+		_check(
+			is_equal_approx(director.get_survival_time(), game_over_survival),
+			"game over freezes difficulty progression"
+		)
+	_check(breathing.drain_multiplier == 1.0, "game over resets the difficulty drain multiplier")
+	_check(breathing.refill_multiplier == 1.0, "game over resets the difficulty refill multiplier")
 	_check(overlay.visible, "game over overlay becomes visible")
 	_check(not breathing.visible, "breathing HUD hides on game over")
 	_check(breathing._hold_button.disabled, "game over disables the breathing button")
@@ -596,6 +764,7 @@ func _test_main_integration() -> void:
 	_check(depleted_count[0] == 1, "game over is not triggered twice")
 
 	var old_main := main
+	_set_key_pressed(KEY_SHIFT, true)
 	main._on_retry_pressed()
 	_check(_game_manager.is_transitioning(), "retry enters TRANSITION")
 	_check(not paused, "retry unpauses before reloading")
@@ -612,6 +781,7 @@ func _test_main_integration() -> void:
 	health = main.get_node("HealthSystem")
 	typing = main.get_node("TypingSystem")
 	scheduler = main.get_node("RequestScheduler")
+	director = main.get_node_or_null("DifficultyDirector")
 	overlay = main.get_node("GameOverOverlay")
 	left_eye = main.get_node("EyeSplit/LeftEye")
 	right_eye = main.get_node("EyeSplit/RightEye")
@@ -627,7 +797,30 @@ func _test_main_integration() -> void:
 	_check((breathing.get_node("%HPBar") as ProgressBar).value == health.starting_health, "retry refreshes the HP bar")
 	_check(scheduler.is_running(), "retry restarts the scheduler")
 	_check(breathing.running, "retry restarts breathing")
+	_check(breathing.requires_release, "retry while Shift is held waits for a release")
+	var retry_oxygen := breathing.oxygen
+	breathing._process(1.0)
+	_check(breathing.oxygen < retry_oxygen, "retry while Shift is held does not refill")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
+	_check(not breathing.requires_release, "releasing Shift after retry re-arms breathing")
+	var retry_before_press := breathing.oxygen
+	_set_key_pressed(KEY_SHIFT, true)
+	breathing._process(1.0)
+	_check(breathing.oxygen > retry_before_press, "a fresh Shift press after retry refills oxygen")
+	_set_key_pressed(KEY_SHIFT, false)
+	breathing._process(0.0)
 	_check(not overlay.visible, "retry hides the game over overlay")
+	if director != null:
+		_check(director.is_active(), "retry restarts the difficulty director")
+		_check(director.get_survival_time() < 1.0, "retry resets difficulty survival time")
+		_check(
+			is_equal_approx(director.get_difficulty_score(), director.min_difficulty),
+			"retry resets difficulty progression"
+		)
+		_check(director.get_phase_name() == "early", "retry resets the difficulty phase")
+		_check(breathing.refill_multiplier == 1.0, "retry resets the refill multiplier")
+		_check(scheduler.get_interval_multiplier() == 1.0, "retry resets the interval multiplier")
 
 	breathing._on_hold_started()
 	main._on_menu_pressed()
@@ -642,5 +835,6 @@ func _test_main_integration() -> void:
 	_check(main.find_children("*", "TypingSystem", true, false).is_empty(), "menu leaves no typing system")
 	_check(main.find_children("*", "BreathingSystem", true, false).is_empty(), "menu leaves no breathing system")
 	_check(main.find_children("*", "HealthSystem", true, false).is_empty(), "menu leaves no health system")
+	_check(main.find_children("*", "DifficultyDirector", true, false).is_empty(), "menu leaves no difficulty director")
 	_check(main.find_children("*", "RequestScheduler", true, false).is_empty(), "menu leaves no scheduler")
 	_check(not paused, "menu leaves the tree unpaused")

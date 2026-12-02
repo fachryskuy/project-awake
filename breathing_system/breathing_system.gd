@@ -16,10 +16,13 @@ signal oxygen_depleted
 
 var oxygen: float = 0.0
 var drain_multiplier: float = 1.0
+var refill_multiplier: float = 1.0
 var running: bool = false
+var requires_release: bool = false
 
 var _holding := false
 var _keyboard_locked := false
+var _pointer_locked := false
 var _empty_announced := false
 var _fill_style: StyleBoxFlat
 
@@ -59,6 +62,8 @@ func start() -> void:
 	running = true
 	_empty_announced = oxygen <= 0.0
 	_keyboard_locked = Input.is_physical_key_pressed(breath_key)
+	_pointer_locked = false
+	_sync_requires_release()
 	_hold_button.disabled = false
 	_hold_button.set_pressed_no_signal(false)
 	_update_oxygen_ui()
@@ -69,6 +74,8 @@ func stop() -> void:
 	running = false
 	_holding = false
 	_keyboard_locked = true
+	_pointer_locked = false
+	_sync_requires_release()
 	set_process(false)
 	_hold_button.set_pressed_no_signal(false)
 	_hold_button.disabled = true
@@ -78,6 +85,7 @@ func stop() -> void:
 func reset() -> void:
 	oxygen = clampf(starting_oxygen, 0.0, max_oxygen)
 	drain_multiplier = 1.0
+	refill_multiplier = 1.0
 	_empty_announced = false
 	stop()
 	start()
@@ -86,6 +94,10 @@ func reset() -> void:
 
 func set_drain_multiplier(multiplier: float) -> void:
 	drain_multiplier = maxf(multiplier, 0.0)
+
+
+func set_refill_multiplier(multiplier: float) -> void:
+	refill_multiplier = maxf(multiplier, 0.0)
 
 
 func set_health_display(current: float, maximum: float) -> void:
@@ -104,11 +116,14 @@ func _process(delta: float) -> void:
 	var key_pressed := Input.is_physical_key_pressed(breath_key)
 	if not key_pressed:
 		_keyboard_locked = false
+	_sync_requires_release()
 	var keyboard_holds := key_pressed and not _keyboard_locked
-	var refilling := _holding or keyboard_holds
+	var refilling := not requires_release and (_holding or keyboard_holds)
 
 	if refilling:
-		oxygen = minf(max_oxygen, oxygen + refill_per_second * delta)
+		oxygen = minf(max_oxygen, oxygen + refill_per_second * refill_multiplier * delta)
+		if oxygen >= max_oxygen:
+			_lock_until_release(keyboard_holds, _holding)
 	else:
 		oxygen = maxf(0.0, oxygen - drain_per_second * drain_multiplier * delta)
 
@@ -126,19 +141,39 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:
 		_holding = false
+		_pointer_locked = false
 		_keyboard_locked = true
+		_sync_requires_release()
 		_hold_button.set_pressed_no_signal(false)
+
+
+func _lock_until_release(keyboard_active: bool, pointer_active: bool) -> void:
+	if keyboard_active:
+		_keyboard_locked = true
+	if pointer_active:
+		_pointer_locked = true
+	_holding = false
+	_hold_button.set_pressed_no_signal(false)
+	_sync_requires_release()
+
+
+func _sync_requires_release() -> void:
+	requires_release = _keyboard_locked or _pointer_locked
 
 
 func _on_hold_started() -> void:
 	if not running or get_tree().paused:
 		return
+	_pointer_locked = false
 	_holding = true
+	_sync_requires_release()
 	_update_oxygen_ui()
 
 
 func _on_hold_ended() -> void:
 	_holding = false
+	_pointer_locked = false
+	_sync_requires_release()
 	_update_oxygen_ui()
 
 
@@ -162,6 +197,8 @@ func _update_oxygen_ui() -> void:
 	_hold_button.disabled = not running
 	if not running:
 		_hint_label.text = "Breathing stopped"
+	elif requires_release:
+		_hint_label.text = "Release to breathe again."
 	elif _holding:
 		_hint_label.text = "Breathing in..."
 	elif oxygen <= 0.0:

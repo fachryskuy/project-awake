@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4n87itkfc8f7"
-path="res://.godot/imported/Quit_Button_Normal.png-d04f22d4dd5c5ff2516b5408e174b840.ctex"
+uid="uid://cwnjcmu0d8ca6"
+path="res://.godot/imported/Option_Button_Normal.png-467d6998db69cc1ea81dc0fc134d00b4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Quit_Button_Normal.png"
-dest_files=["res://.godot/imported/Quit_Button_Normal.png-d04f22d4dd5c5ff2516b5408e174b840.ctex"]
+source_file="res://assets/ui/Option_Button_Normal.png"
+dest_files=["res://.godot/imported/Option_Button_Normal.png-467d6998db69cc1ea81dc0fc134d00b4.ctex"]
 
 [params]
 

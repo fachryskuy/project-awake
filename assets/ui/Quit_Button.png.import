@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hd3dsipbvbkd"
-path="res://.godot/imported/apple_PNG12407.png-d4b230f4ddb8fa0695d46b8c5d081ff5.ctex"
+uid="uid://txhk0bwc83qu"
+path="res://.godot/imported/Quit_Button.png-b58e60d8b109716fefd1abb125b79ce0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://project-awake-mekanik-makan/apple_PNG12407.png"
-dest_files=["res://.godot/imported/apple_PNG12407.png-d4b230f4ddb8fa0695d46b8c5d081ff5.ctex"]
+source_file="res://assets/ui/Quit_Button.png"
+dest_files=["res://.godot/imported/Quit_Button.png-b58e60d8b109716fefd1abb125b79ce0.ctex"]
 
 [params]
 

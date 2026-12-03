@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://ro0wijfk08ha"]
 
 [ext_resource type="Script" uid="uid://qdrpavggwnjb" path="res://Script/main.gd" id="1_main"]
-[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://Background.png" id="2_2wwxx"]
+[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://assets/backgrounds/Background.png" id="2_2wwxx"]
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]

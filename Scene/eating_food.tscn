@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://Script/eating_food.gd" id="1_food"]
 [ext_resource type="PackedScene" path="res://Scene/eating_crumbs.tscn" id="2_crumbs"]
-[ext_resource type="Texture2D" path="res://project-awake-mekanik-makan/apple_PNG12407.png" id="3_apple"]
+[ext_resource type="Texture2D" path="res://assets/food/apple_PNG12407.png" id="3_apple"]
 
 [sub_resource type="RectangleShape2D" id="Shape_food"]
 size = Vector2(80, 74)

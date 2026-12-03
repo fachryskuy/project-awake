@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://typing_system/request_scheduler.gd" id="1_scheduler"]
+
+[node name="RequestScheduler" type="Node"]
+script = ExtResource("1_scheduler")

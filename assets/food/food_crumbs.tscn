@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b6ww56tt0xrvi"]
 
 [ext_resource type="Script" uid="uid://cdrbqe5ncn8mb" path="res://assets/food/crumb.gd" id="1_fgkm8"]
-[ext_resource type="Texture2D" uid="uid://f6lh4m0acbl1" path="res://plain.png" id="1_qjw7b"]
+[ext_resource type="Texture2D" uid="uid://f6lh4m0acbl1" path="res://assets/food/plain.png" id="1_qjw7b"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_k0p7a"]
 radius = 6.0

@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://ro0wijfk08ha"]
+[gd_scene format=3 uid="uid://c6y0vvf86urpg"]
 
 [ext_resource type="Script" uid="uid://cg3tc6oe3bmhb" path="res://main.gd" id="1_h2yge"]
 [ext_resource type="PackedScene" uid="uid://cdh4uym42t0k1" path="res://assets/food/food.tscn" id="1_ig7tw"]

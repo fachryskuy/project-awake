@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cdh4uym42t0k1"]
+
+[ext_resource type="Script" uid="uid://fpmf3ed5tjdu" path="res://assets/food/food.gd" id="1_8nr27"]
+[ext_resource type="PackedScene" uid="uid://b6ww56tt0xrvi" path="res://assets/food/food_crumbs.tscn" id="2_3idxc"]
+[ext_resource type="Texture2D" uid="uid://hd3dsipbvbkd" path="res://apple_PNG12407.png" id="2_wumbu"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k0p7a"]
+size = Vector2(80, 74)
+
+[node name="Food" type="Node2D" unique_id=1985283729]
+
+[node name="RigidBody2D" type="RigidBody2D" parent="." unique_id=1719613191]
+input_pickable = true
+script = ExtResource("1_8nr27")
+crumb_scene = ExtResource("2_3idxc")
+
+[node name="ApplePng12407" type="Sprite2D" parent="RigidBody2D" unique_id=1308296995]
+position = Vector2(-1.9073486e-06, 0)
+scale = Vector2(0.032, 0.032)
+texture = ExtResource("2_wumbu")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D" unique_id=1461783844]
+shape = SubResource("RectangleShape2D_k0p7a")

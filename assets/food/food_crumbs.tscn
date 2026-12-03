@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://b6ww56tt0xrvi"]
+
+[ext_resource type="Script" uid="uid://cdrbqe5ncn8mb" path="res://assets/food/crumb.gd" id="1_fgkm8"]
+[ext_resource type="Texture2D" uid="uid://f6lh4m0acbl1" path="res://plain.png" id="1_qjw7b"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_k0p7a"]
+radius = 6.0
+
+[node name="FoodCrumbs" type="Node" unique_id=1481662876]
+
+[node name="Crumb" type="RigidBody2D" parent="." unique_id=416391726]
+collision_layer = 4
+collision_mask = 5
+mass = 0.1
+continuous_cd = 1
+script = ExtResource("1_fgkm8")
+
+[node name="Sprite2D" type="Sprite2D" parent="Crumb" unique_id=454871542]
+scale = Vector2(0.03, 0.03)
+texture = ExtResource("1_qjw7b")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Crumb" unique_id=570749533]
+shape = SubResource("CircleShape2D_k0p7a")

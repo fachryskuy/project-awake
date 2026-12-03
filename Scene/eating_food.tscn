@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://Script/eating_food.gd" id="1_food"]
+[ext_resource type="PackedScene" path="res://Scene/eating_crumbs.tscn" id="2_crumbs"]
+[ext_resource type="Texture2D" path="res://project-awake-mekanik-makan/apple_PNG12407.png" id="3_apple"]
+
+[sub_resource type="RectangleShape2D" id="Shape_food"]
+size = Vector2(80, 74)
+
+[node name="Food" type="Node2D"]
+
+[node name="RigidBody2D" type="RigidBody2D" parent="."]
+process_mode = 3
+collision_layer = 2
+script = ExtResource("1_food")
+crumb_scene = ExtResource("2_crumbs")
+
+[node name="Apple" type="Sprite2D" parent="RigidBody2D"]
+scale = Vector2(0.032, 0.032)
+texture = ExtResource("3_apple")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RigidBody2D"]
+shape = SubResource("Shape_food")

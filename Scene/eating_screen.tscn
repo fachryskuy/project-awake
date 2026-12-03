@@ -1,0 +1,67 @@
+[gd_scene format=3 uid="uid://bn0h3xrlhxuof"]
+
+[ext_resource type="Script" uid="uid://brmu0lxy3rh7e" path="res://Script/eating_screen.gd" id="1_screen"]
+[ext_resource type="PackedScene" path="res://Scene/eating_world.tscn" id="2_world"]
+
+[node name="EatingScreen" type="Control" unique_id=211776628]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_screen")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1324668030]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.055, 0.07, 0.1, 1)
+
+[node name="EatingWorld" parent="." unique_id=482347574 instance=ExtResource("2_world")]
+
+[node name="Title" type="Label" parent="." unique_id=366935192]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 16.0
+offset_bottom = 46.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
+theme_override_font_sizes/font_size = 18
+text = "EATING BREAK"
+horizontal_alignment = 1
+
+[node name="Instructions" type="Label" parent="." unique_id=892801964]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 48.0
+offset_bottom = 70.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.737255, 0.8, 0.827451, 1)
+theme_override_font_sizes/font_size = 11
+text = "DRAG FOOD INTO MOUTH. PULL JAW UP TO CHEW; RELEASE TO LET IT FALL OPEN."
+horizontal_alignment = 1
+
+[node name="ReturnButton" type="Button" parent="." unique_id=1112064598]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -172.0
+offset_top = -54.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "RETURN [ESC]"
+
+[connection signal="pressed" from="ReturnButton" to="." method="_on_return_button_pressed"]

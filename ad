@@ -1,0 +1,55 @@
+[33mcommit 0d295822fbdd958f409cca6ca7d6d4b78ac79987[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmekanik-makan[m[33m, [m[1;31morigin/mekanik-makan[m[33m)[m
+Merge: 9caf07e fa46b44
+Author: fachryskuy <fachryduabelas@gmail.com>
+Date:   Thu Dec 3 17:57:40 2026 +0700
+
+    resolve merge conflicts
+
+[33mcommit 9caf07efe5ac112a263b90f8424d6c39c0914570[m
+Author: fachryskuy <fachryduabelas@gmail.com>
+Date:   Thu Dec 3 17:45:56 2026 +0700
+
+    made whole eating mechanic, with classified assets and scripts file
+
+[33mcommit fa46b442d35d5890ab8ed21546a8ac870f5bbd37[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Merge: 2587412 7c85cd0
+Author: fsxii <fachryduabelas@gmail.com>
+Date:   Sun Nov 29 20:07:53 2026 +0700
+
+    Merge pull request #1 from fachryskuy/Main_menu
+    
+    Main_Menu
+
+[33mcommit 7c85cd0975551b7257a0f412f23103b99e8b2cc6[m[33m ([m[1;31morigin/Main_menu[m[33m)[m
+Author: Aidillll <aidilaripandi@gmail.com>
+Date:   Sat Nov 28 01:27:35 2026 +0700
+
+    Main_Menu
+    
+    sudah ada tombol play, option, sama quit lengkap dengan script nya.
+    
+    ntar tinggal di ubah di script doang untuk tombol play sama option sesuai nama scene nya
+
+[33mcommit 25874124776e52d5df1eeb02a4b1bfb30113a01a[m
+Author: Aidillll <aidilaripandi@gmail.com>
+Date:   Fri Nov 27 21:59:27 2026 +0700
+
+    Update project.godot
+
+[33mcommit 9a6fada4c6a5d8d68cbc7e3893fc9bba83b9346a[m[33m ([m[1;31morigin/gwa-testing[m[33m, [m[1;32mgwa-testing[m[33m)[m
+Author: fachryskuy <fachryduabelas@gmail.com>
+Date:   Fri Nov 27 21:31:35 2026 +0700
+
+    add file bondongan.txt
+
+[33mcommit 9b3e9f537ec1dc3509ab3fcdc6094e48de88a72e[m
+Author: rillsultan <faiqs5241@gmail.com>
+Date:   Fri Nov 27 21:25:04 2026 +0700
+
+    Empty Project
+
+[33mcommit d721e99059e5e5ef1694a9d669445e46b9020d89[m[33m ([m[1;31morigin/Test[m[33m)[m
+Author: fsxii <liarahmawati38@gmail.com>
+Date:   Fri Nov 27 21:10:34 2026 +0700
+
+    Initial commit

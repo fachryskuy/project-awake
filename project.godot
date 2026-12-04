@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Project Awake"
-run/main_scene="uid://ro0wijfk08ha"
+run/main_scene="uid://bfj2jlvaya837"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://assets/icons/icon.svg"
 

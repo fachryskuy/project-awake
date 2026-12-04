@@ -6,6 +6,59 @@ signal phase_changed(phase: int)
 
 enum Phase { EARLY, MID, LATE }
 
+const DEFAULT_BASE_DIFFICULTY := "normal"
+const BASE_DIFFICULTY_ORDER := ["easy", "normal", "hard"]
+const BASE_PRESETS := {
+	"easy": {
+		"id": "easy",
+		"name": "EASY",
+		"description": "Take your time. Learn to survive.",
+		"conditions": [
+			"Oxygen lasts longer.",
+			"Requests arrive less frequently.",
+			"Recovery is more forgiving.",
+		],
+		"oxygen_drain_multiplier": 0.85,
+		"oxygen_refill_multiplier": 1.15,
+		"request_interval_multiplier": 1.20,
+		"recovery_multiplier": 1.20,
+		"emergency_frequency_multiplier": 0.80,
+		"emergency_difficulty_multiplier": 0.85,
+	},
+	"normal": {
+		"id": "normal",
+		"name": "NORMAL",
+		"description": "Stay focused. Every second matters.",
+		"conditions": [
+			"Balanced oxygen management.",
+			"Standard request frequency.",
+			"Balanced recovery.",
+		],
+		"oxygen_drain_multiplier": 1.00,
+		"oxygen_refill_multiplier": 1.00,
+		"request_interval_multiplier": 1.00,
+		"recovery_multiplier": 1.00,
+		"emergency_frequency_multiplier": 1.00,
+		"emergency_difficulty_multiplier": 1.00,
+	},
+	"hard": {
+		"id": "hard",
+		"name": "HARD",
+		"description": "No room for mistakes. Stay awake.",
+		"conditions": [
+			"Oxygen drains faster.",
+			"Requests arrive more frequently.",
+			"Recovery is less forgiving.",
+		],
+		"oxygen_drain_multiplier": 1.20,
+		"oxygen_refill_multiplier": 0.90,
+		"request_interval_multiplier": 0.85,
+		"recovery_multiplier": 0.90,
+		"emergency_frequency_multiplier": 1.20,
+		"emergency_difficulty_multiplier": 1.15,
+	},
+}
+
 @export_group("Survival Time")
 ## Time spent in the early phase before pressure starts to climb.
 @export var early_game_duration: float = 60.0
@@ -54,6 +107,7 @@ enum Phase { EARLY, MID, LATE }
 @export var debug_logging: bool = false
 
 var _game_manager: Node
+var _base_difficulty: String = DEFAULT_BASE_DIFFICULTY
 var _active := false
 var _challenge_active := false
 var _phase: Phase = Phase.EARLY
@@ -78,12 +132,49 @@ var _oxygen_depleted := false
 var _critical_events: Array[float] = []
 
 
+static func is_valid_base_difficulty(difficulty: String) -> bool:
+	return BASE_PRESETS.has(difficulty)
+
+
+static func get_preset(difficulty: String) -> Dictionary:
+	return BASE_PRESETS.get(difficulty, {})
+
+
+static func get_base_difficulty_order() -> Array:
+	return BASE_DIFFICULTY_ORDER.duplicate()
+
+
 func _ready() -> void:
 	_game_manager = get_node_or_null("/root/GameManager")
 	add_to_group("difficulty_director")
 	_validate_config()
 	set_process(false)
 	reset()
+
+
+func set_base_difficulty(difficulty: String) -> bool:
+	var candidate := difficulty.to_lower()
+	if not BASE_PRESETS.has(candidate):
+		push_warning("DifficultyDirector: unknown base difficulty '%s'." % difficulty)
+		return false
+	if _base_difficulty == candidate:
+		return true
+
+	_base_difficulty = candidate
+	difficulty_changed.emit(_difficulty, _phase)
+	return true
+
+
+func get_base_difficulty() -> String:
+	return _base_difficulty
+
+
+func get_base_difficulty_name() -> String:
+	return str(get_base_preset().get("name", _base_difficulty.to_upper()))
+
+
+func get_base_preset() -> Dictionary:
+	return BASE_PRESETS.get(_base_difficulty, {})
 
 
 func start() -> void:
@@ -134,6 +225,16 @@ func get_survival_time() -> float:
 	return _survival_time
 
 
+## Adaptive progress from 0.0 to 1.0, independent of the selected base preset.
+func get_adaptive_level() -> float:
+	return _difficulty_ratio()
+
+
+func get_adaptive_difficulty_score() -> float:
+	return _difficulty
+
+
+## Backwards-compatible alias for get_adaptive_difficulty_score().
 func get_difficulty_score() -> float:
 	return _difficulty
 
@@ -178,47 +279,75 @@ func get_performance_score() -> float:
 	return _calculate_performance_score()
 
 
-func get_oxygen_drain_multiplier() -> float:
+func get_adaptive_oxygen_drain_multiplier() -> float:
 	return lerpf(1.0, max_oxygen_drain_multiplier, _difficulty_ratio())
 
 
-func get_oxygen_refill_multiplier() -> float:
+func get_adaptive_oxygen_refill_multiplier() -> float:
 	return lerpf(1.0, min_oxygen_refill_multiplier, _difficulty_ratio())
 
 
-func get_request_interval_multiplier() -> float:
+func get_adaptive_request_interval_multiplier() -> float:
 	var multiplier := lerpf(1.0, min_request_interval_multiplier, _difficulty_ratio())
 	if _relief_timer > 0.0:
 		multiplier += relief_recovery_bonus
 	return clampf(multiplier, min_request_interval_multiplier, 1.0)
 
 
-func get_recovery_multiplier() -> float:
-	var base := lerpf(max_recovery_multiplier, 1.0, _difficulty_ratio())
+func get_adaptive_recovery_multiplier() -> float:
+	var multiplier := lerpf(max_recovery_multiplier, 1.0, _difficulty_ratio())
 	if _relief_timer > 0.0:
-		base += relief_recovery_bonus
-	return clampf(base, 1.0, max_recovery_multiplier)
+		multiplier += relief_recovery_bonus
+	return clampf(multiplier, 1.0, max_recovery_multiplier)
 
 
-func get_emergency_frequency_multiplier() -> float:
+func get_adaptive_emergency_frequency_multiplier() -> float:
 	return lerpf(1.0, max_emergency_frequency_multiplier, _difficulty_ratio())
 
 
-func get_emergency_difficulty_multiplier() -> float:
+func get_adaptive_emergency_difficulty_multiplier() -> float:
 	return lerpf(1.0, max_emergency_difficulty_multiplier, _difficulty_ratio())
+
+
+func get_effective_oxygen_drain_multiplier() -> float:
+	return _base_multiplier("oxygen_drain_multiplier") * get_adaptive_oxygen_drain_multiplier()
+
+
+func get_effective_oxygen_refill_multiplier() -> float:
+	return _base_multiplier("oxygen_refill_multiplier") * get_adaptive_oxygen_refill_multiplier()
+
+
+func get_effective_request_interval_multiplier() -> float:
+	return _base_multiplier("request_interval_multiplier") * get_adaptive_request_interval_multiplier()
+
+
+func get_effective_recovery_multiplier() -> float:
+	return _base_multiplier("recovery_multiplier") * get_adaptive_recovery_multiplier()
+
+
+func get_effective_emergency_frequency_multiplier() -> float:
+	return _base_multiplier("emergency_frequency_multiplier") * get_adaptive_emergency_frequency_multiplier()
+
+
+func get_effective_emergency_difficulty_multiplier() -> float:
+	return _base_multiplier("emergency_difficulty_multiplier") * get_adaptive_emergency_difficulty_multiplier()
 
 
 ## Reserved for the future Emergency Event System.
 func get_emergency_scaling() -> Dictionary:
 	return {
-		"frequency_multiplier": get_emergency_frequency_multiplier(),
-		"difficulty_multiplier": get_emergency_difficulty_multiplier(),
-		"difficulty_score": _difficulty,
+		"frequency_multiplier": get_effective_emergency_frequency_multiplier(),
+		"difficulty_multiplier": get_effective_emergency_difficulty_multiplier(),
+		"difficulty_score": get_adaptive_level(),
 	}
 
 
 func get_debug_snapshot() -> Dictionary:
 	return {
+		"base_difficulty": _base_difficulty,
+		"base_difficulty_name": get_base_difficulty_name(),
+		"adaptive_level": get_adaptive_level(),
+		"adaptive_difficulty_score": _difficulty,
 		"survival_time": _survival_time,
 		"difficulty_score": _difficulty,
 		"phase": get_phase_name(),
@@ -232,14 +361,38 @@ func get_debug_snapshot() -> Dictionary:
 		"adaptive_offset": _adaptive_offset,
 		"relief_remaining": _relief_timer,
 		"adjustment_count": _adjustment_count,
-		"multipliers": {
-			"oxygen_drain": get_oxygen_drain_multiplier(),
-			"oxygen_refill": get_oxygen_refill_multiplier(),
-			"request_interval": get_request_interval_multiplier(),
-			"recovery": get_recovery_multiplier(),
-			"emergency_frequency": get_emergency_frequency_multiplier(),
-			"emergency_difficulty": get_emergency_difficulty_multiplier(),
+		"base_multipliers": _get_base_multipliers(),
+		"adaptive_multipliers": {
+			"oxygen_drain": get_adaptive_oxygen_drain_multiplier(),
+			"oxygen_refill": get_adaptive_oxygen_refill_multiplier(),
+			"request_interval": get_adaptive_request_interval_multiplier(),
+			"recovery": get_adaptive_recovery_multiplier(),
+			"emergency_frequency": get_adaptive_emergency_frequency_multiplier(),
+			"emergency_difficulty": get_adaptive_emergency_difficulty_multiplier(),
 		},
+		"effective_multipliers": {
+			"oxygen_drain": get_effective_oxygen_drain_multiplier(),
+			"oxygen_refill": get_effective_oxygen_refill_multiplier(),
+			"request_interval": get_effective_request_interval_multiplier(),
+			"recovery": get_effective_recovery_multiplier(),
+			"emergency_frequency": get_effective_emergency_frequency_multiplier(),
+			"emergency_difficulty": get_effective_emergency_difficulty_multiplier(),
+		},
+	}
+
+
+func _base_multiplier(key: String) -> float:
+	return float(get_base_preset().get(key, 1.0))
+
+
+func _get_base_multipliers() -> Dictionary:
+	return {
+		"oxygen_drain": _base_multiplier("oxygen_drain_multiplier"),
+		"oxygen_refill": _base_multiplier("oxygen_refill_multiplier"),
+		"request_interval": _base_multiplier("request_interval_multiplier"),
+		"recovery": _base_multiplier("recovery_multiplier"),
+		"emergency_frequency": _base_multiplier("emergency_frequency_multiplier"),
+		"emergency_difficulty": _base_multiplier("emergency_difficulty_multiplier"),
 	}
 
 
@@ -427,6 +580,8 @@ func _is_game_playing() -> bool:
 
 
 func _validate_config() -> void:
+	if not BASE_PRESETS.has(_base_difficulty):
+		_base_difficulty = DEFAULT_BASE_DIFFICULTY
 	min_difficulty = clampf(min_difficulty, 0.0, 1.0)
 	max_difficulty = clampf(max_difficulty, min_difficulty, 1.0)
 	early_game_duration = maxf(early_game_duration, 0.0)
@@ -472,18 +627,19 @@ func _validate_config() -> void:
 func _print_debug() -> void:
 	var snapshot := get_debug_snapshot()
 	print(
-		"[DifficultyDirector] t=%.1fs difficulty=%.2f phase=%s performance=%.2f "
+		"[DifficultyDirector] base=%s t=%.1fs adaptive=%.2f phase=%s performance=%.2f "
 		+ "success=%.2f offset=%.2f relief=%.1fs drain=%.2fx refill=%.2fx interval=%.2fx"
 		% [
+			snapshot["base_difficulty"],
 			snapshot["survival_time"],
-			snapshot["difficulty_score"],
+			snapshot["adaptive_level"],
 			snapshot["phase"],
 			snapshot["performance_score"],
 			snapshot["recent_success_rate"],
 			snapshot["adaptive_offset"],
 			snapshot["relief_remaining"],
-			snapshot["multipliers"]["oxygen_drain"],
-			snapshot["multipliers"]["oxygen_refill"],
-			snapshot["multipliers"]["request_interval"],
+			snapshot["effective_multipliers"]["oxygen_drain"],
+			snapshot["effective_multipliers"]["oxygen_refill"],
+			snapshot["effective_multipliers"]["request_interval"],
 		]
 	)

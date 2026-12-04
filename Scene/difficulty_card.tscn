@@ -1,0 +1,242 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://Script/difficulty_card.gd" id="1_card"]
+
+[sub_resource type="SystemFont" id="SystemFont_slip"]
+font_names = PackedStringArray("American Typewriter", "Courier New", "Courier", "Liberation Mono", "DejaVu Sans Mono", "monospace")
+
+[sub_resource type="FontVariation" id="FontVariation_name"]
+base_font = SubResource("SystemFont_slip")
+variation_embolden = 0.4
+spacing_glyph = 1
+
+[sub_resource type="FontVariation" id="FontVariation_label"]
+base_font = SubResource("SystemFont_slip")
+variation_embolden = 0.3
+spacing_glyph = 2
+
+[sub_resource type="StyleBoxFlat" id="card_normal"]
+bg_color = Color(0.94902, 0.917647, 0.847059, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.541176, 0.462745, 0.352941, 0.55)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0.101961, 0.0784314, 0.0509804, 0.28)
+shadow_size = 10
+shadow_offset = Vector2(0, 5)
+
+[sub_resource type="StyleBoxFlat" id="card_hover"]
+bg_color = Color(0.972549, 0.94902, 0.894118, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.66, 0.56, 0.43, 0.8)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0.101961, 0.0784314, 0.0509804, 0.32)
+shadow_size = 14
+shadow_offset = Vector2(0, 7)
+
+[sub_resource type="StyleBoxFlat" id="card_pressed"]
+bg_color = Color(0.913725, 0.87451, 0.792157, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.36, 0.29, 0.22, 0.85)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0.101961, 0.0784314, 0.0509804, 0.24)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="card_hover_pressed"]
+bg_color = Color(0.929412, 0.890196, 0.807843, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.36, 0.29, 0.22, 0.95)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0.101961, 0.0784314, 0.0509804, 0.26)
+shadow_size = 6
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="card_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_bottom = 3
+border_color = Color(0.690196, 0.360784, 0.278431, 0.9)
+draw_center = false
+
+[sub_resource type="StyleBoxFlat" id="stamp_frame"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.541176, 0.247059, 0.184314, 0.9)
+
+[node name="DifficultyCard" type="Button"]
+custom_minimum_size = Vector2(240, 340)
+size_flags_horizontal = 3
+focus_mode = 2
+mouse_default_cursor_shape = 2
+toggle_mode = true
+theme_override_styles/normal = SubResource("card_normal")
+theme_override_styles/hover = SubResource("card_hover")
+theme_override_styles/pressed = SubResource("card_pressed")
+theme_override_styles/hover_pressed = SubResource("card_hover_pressed")
+theme_override_styles/focus = SubResource("card_focus")
+script = ExtResource("1_card")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="Content" type="VBoxContainer" parent="Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.290196, 0.231373, 0.172549, 1)
+theme_override_fonts/font = SubResource("FontVariation_name")
+theme_override_font_sizes/font_size = 28
+text = "EASY"
+
+[node name="Rule" type="ColorRect" parent="Margin/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.290196, 0.231373, 0.172549, 0.18)
+
+[node name="BodyGrid" type="GridContainer" parent="Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/h_separation = 28
+theme_override_constants/v_separation = 14
+columns = 1
+
+[node name="DescriptionLabel" type="Label" parent="Margin/Content/BodyGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.360784, 0.298039, 0.231373, 1)
+theme_override_fonts/font = SubResource("SystemFont_slip")
+theme_override_font_sizes/font_size = 16
+text = "Take your time. Learn to survive."
+autowrap_mode = 3
+
+[node name="Conditions" type="VBoxContainer" parent="Margin/Content/BodyGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="Caption" type="Label" parent="Margin/Content/BodyGrid/Conditions"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.42, 0.35, 0.27, 1)
+theme_override_fonts/font = SubResource("FontVariation_label")
+theme_override_font_sizes/font_size = 11
+text = "STARTING CONDITIONS"
+
+[node name="ConditionOne" type="Label" parent="Margin/Content/BodyGrid/Conditions"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.360784, 0.298039, 0.231373, 1)
+theme_override_fonts/font = SubResource("SystemFont_slip")
+theme_override_font_sizes/font_size = 14
+text = "· Oxygen lasts longer."
+autowrap_mode = 3
+
+[node name="ConditionTwo" type="Label" parent="Margin/Content/BodyGrid/Conditions"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.360784, 0.298039, 0.231373, 1)
+theme_override_fonts/font = SubResource("SystemFont_slip")
+theme_override_font_sizes/font_size = 14
+text = "· Requests arrive less frequently."
+autowrap_mode = 3
+
+[node name="ConditionThree" type="Label" parent="Margin/Content/BodyGrid/Conditions"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.360784, 0.298039, 0.231373, 1)
+theme_override_fonts/font = SubResource("SystemFont_slip")
+theme_override_font_sizes/font_size = 14
+text = "· Recovery is more forgiving."
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="Margin/Content"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Spacer" type="Control" parent="Margin/Content/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="SelectedStamp" type="PanelContainer" parent="Margin/Content/Footer"]
+unique_name_in_owner = true
+visible = false
+modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(96, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+rotation = -0.035
+theme_override_styles/panel = SubResource("stamp_frame")
+
+[node name="StampMargin" type="MarginContainer" parent="Margin/Content/Footer/SelectedStamp"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 2
+
+[node name="StampLabel" type="Label" parent="Margin/Content/Footer/SelectedStamp/StampMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.541176, 0.247059, 0.184314, 1)
+theme_override_fonts/font = SubResource("FontVariation_label")
+theme_override_font_sizes/font_size = 10
+text = "SELECTED"
+horizontal_alignment = 1
+vertical_alignment = 1

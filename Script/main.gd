@@ -34,6 +34,7 @@ func _ready() -> void:
 	_connect_signals()
 	_update_score()
 	GameManager.start_game()
+	_difficulty.set_base_difficulty(GameManager.selected_difficulty)
 	_health.start()
 	_scheduler.start()
 	_difficulty.start()
@@ -177,13 +178,13 @@ func _on_difficulty_changed(_score: float, _phase: int) -> void:
 func _apply_difficulty() -> void:
 	if _difficulty == null:
 		return
-	var drain_multiplier := _difficulty.get_oxygen_drain_multiplier()
+	var drain_multiplier := _difficulty.get_effective_oxygen_drain_multiplier()
 	if _typing_drain_active:
 		drain_multiplier *= typing_drain_multiplier
 	_breathing.set_drain_multiplier(drain_multiplier)
-	_breathing.set_refill_multiplier(_difficulty.get_oxygen_refill_multiplier())
-	_scheduler.set_interval_multiplier(_difficulty.get_request_interval_multiplier())
-	_scheduler.set_recovery_multiplier(_difficulty.get_recovery_multiplier())
+	_breathing.set_refill_multiplier(_difficulty.get_effective_oxygen_refill_multiplier())
+	_scheduler.set_interval_multiplier(_difficulty.get_effective_request_interval_multiplier())
+	_scheduler.set_recovery_multiplier(_difficulty.get_effective_recovery_multiplier())
 
 
 func _update_score() -> void:

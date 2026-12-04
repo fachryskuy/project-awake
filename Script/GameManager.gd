@@ -4,8 +4,11 @@ enum State { PLAYING, PAUSED, GAME_OVER, TRANSITION }
 
 signal state_changed(new_state: State, previous_state: State)
 
+const DEFAULT_DIFFICULTY := "normal"
+
 var current_state: State = State.PLAYING
 var previous_state: State = State.PLAYING
+var selected_difficulty: String = DEFAULT_DIFFICULTY
 
 
 func _ready() -> void:
@@ -27,6 +30,14 @@ func is_game_over() -> bool:
 
 func is_transitioning() -> bool:
 	return current_state == State.TRANSITION
+
+
+func set_selected_difficulty(difficulty: String) -> void:
+	selected_difficulty = difficulty
+
+
+func get_selected_difficulty() -> String:
+	return selected_difficulty
 
 
 func start_game() -> void:

@@ -547,6 +547,7 @@ func _test_scheduler() -> void:
 
 
 func _test_main_integration() -> void:
+	_game_manager.set_selected_difficulty("hard")
 	_game_manager.start_game()
 	var change_error := change_scene_to_file(MAIN_SCENE)
 	_check(change_error == OK, "main scene change request succeeds")
@@ -580,15 +581,49 @@ func _test_main_integration() -> void:
 	_check(director != null, "main scene has a difficulty director")
 	if director != null:
 		_check(director.is_active(), "difficulty director starts active")
+		_check(director.get_base_difficulty() == "hard", "main scene loads the selected hard preset")
 		_check(director.get_survival_time() < 1.0, "difficulty survival time starts near zero")
 		_check(
-			is_equal_approx(director.get_difficulty_score(), director.min_difficulty),
-			"main scene starts at minimum difficulty"
+			is_equal_approx(director.get_adaptive_level(), 0.0),
+			"main scene starts at zero adaptive level"
 		)
 		_check(director.get_phase_name() == "early", "main scene starts in the early phase")
-		_check(breathing.drain_multiplier == 1.0, "main breathing starts with neutral drain scaling")
-		_check(breathing.refill_multiplier == 1.0, "main breathing starts with neutral refill scaling")
-		_check(scheduler.get_interval_multiplier() == 1.0, "main scheduler starts with neutral interval scaling")
+		_check(
+			is_equal_approx(breathing.drain_multiplier, 1.20),
+			"main breathing applies the hard drain base exactly once"
+		)
+		_check(
+			is_equal_approx(breathing.refill_multiplier, 0.90),
+			"main breathing applies the hard refill base exactly once"
+		)
+		_check(
+			is_equal_approx(scheduler.get_interval_multiplier(), 0.85),
+			"main scheduler applies the hard request interval base exactly once"
+		)
+		_check(
+			is_equal_approx(breathing.drain_multiplier, director.get_effective_oxygen_drain_multiplier()),
+			"breathing drain matches the single effective difficulty value"
+		)
+		_check(
+			is_equal_approx(scheduler.get_recovery_multiplier(), director.get_effective_recovery_multiplier()),
+			"scheduler recovery matches the single effective difficulty value"
+		)
+
+		var typing_started := typing.start_request(0)
+		_check(typing_started, "typing can start for the drain integration check")
+		if typing_started:
+			_check(
+				is_equal_approx(
+					breathing.drain_multiplier,
+					1.20 * main.typing_drain_multiplier
+				),
+				"typing drain applies once on top of the effective base"
+			)
+			typing.cancel_request()
+			_check(
+				is_equal_approx(breathing.drain_multiplier, 1.20),
+				"typing drain is removed cleanly after the request"
+			)
 
 		director.early_game_duration = 0.0
 		director.mid_game_duration = 0.0
@@ -597,15 +632,24 @@ func _test_main_integration() -> void:
 		director.start()
 		director._process(0.2)
 		_check(
-			is_equal_approx(breathing.drain_multiplier, director.max_oxygen_drain_multiplier),
+			is_equal_approx(
+				breathing.drain_multiplier,
+				1.20 * director.max_oxygen_drain_multiplier
+			),
 			"difficulty changes reach the oxygen drain rate"
 		)
 		_check(
-			is_equal_approx(breathing.refill_multiplier, director.min_oxygen_refill_multiplier),
+			is_equal_approx(
+				breathing.refill_multiplier,
+				0.90 * director.min_oxygen_refill_multiplier
+			),
 			"difficulty changes reach the oxygen refill rate"
 		)
 		_check(
-			is_equal_approx(scheduler.get_interval_multiplier(), director.min_request_interval_multiplier),
+			is_equal_approx(
+				scheduler.get_interval_multiplier(),
+				0.85 * director.min_request_interval_multiplier
+			),
 			"difficulty changes reach the request interval"
 		)
 		director.early_game_duration = 60.0
@@ -816,14 +860,25 @@ func _test_main_integration() -> void:
 	_check(not overlay.visible, "retry hides the game over overlay")
 	if director != null:
 		_check(director.is_active(), "retry restarts the difficulty director")
+		_check(director.get_base_difficulty() == "hard", "retry preserves the selected hard preset")
 		_check(director.get_survival_time() < 1.0, "retry resets difficulty survival time")
 		_check(
-			is_equal_approx(director.get_difficulty_score(), director.min_difficulty),
-			"retry resets difficulty progression"
+			is_equal_approx(director.get_adaptive_level(), 0.0),
+			"retry resets adaptive progression"
 		)
 		_check(director.get_phase_name() == "early", "retry resets the difficulty phase")
-		_check(breathing.refill_multiplier == 1.0, "retry resets the refill multiplier")
-		_check(scheduler.get_interval_multiplier() == 1.0, "retry resets the interval multiplier")
+		_check(
+			is_equal_approx(breathing.drain_multiplier, 1.20),
+			"retry restores the hard drain base without adaptive values"
+		)
+		_check(
+			is_equal_approx(breathing.refill_multiplier, 0.90),
+			"retry restores the hard refill base without adaptive values"
+		)
+		_check(
+			is_equal_approx(scheduler.get_interval_multiplier(), 0.85),
+			"retry restores the hard request interval without adaptive values"
+		)
 
 	breathing._on_hold_started()
 	main._on_menu_pressed()

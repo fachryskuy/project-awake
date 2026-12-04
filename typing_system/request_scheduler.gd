@@ -61,7 +61,7 @@ func start() -> void:
 	if typing_system.is_active():
 		_wait_left = 0.0
 	else:
-		_wait_left = maxf(first_request_delay_seconds, 0.0)
+		_wait_left = maxf(first_request_delay_seconds * _interval_multiplier, 0.0)
 		next_request_scheduled.emit(_wait_left, get_next_index())
 	set_process(true)
 
@@ -111,7 +111,7 @@ func get_interval_multiplier() -> float:
 
 
 func set_recovery_multiplier(multiplier: float) -> void:
-	_recovery_multiplier = clampf(multiplier, 1.0, 2.0)
+	_recovery_multiplier = clampf(multiplier, 0.5, 2.0)
 
 
 func get_recovery_multiplier() -> float:
@@ -124,6 +124,37 @@ func get_next_index() -> int:
 
 func get_time_until_next() -> float:
 	return _wait_left
+
+
+func get_save_state() -> Dictionary:
+	return {
+		"running": _running,
+		"paused": _paused,
+		"wait_left": _wait_left,
+		"next_request_index": _next_request_index,
+		"successes": _successes,
+		"interval_multiplier": _interval_multiplier,
+		"recovery_multiplier": _recovery_multiplier,
+		"last_request_failed": _last_request_failed,
+	}
+
+
+func restore_save_state(state: Dictionary) -> bool:
+	if state.is_empty() or typing_system == null:
+		return false
+
+	_running = bool(state.get("running", false))
+	_paused = bool(state.get("paused", false))
+	_wait_left = maxf(float(state.get("wait_left", 0.0)), 0.0)
+	_next_request_index = int(state.get("next_request_index", -1))
+	if _next_request_index < 0 or _next_request_index >= FoodRequests.REQUESTS.size():
+		_choose_next_request()
+	_successes = maxi(int(state.get("successes", 0)), 0)
+	set_interval_multiplier(float(state.get("interval_multiplier", 1.0)))
+	set_recovery_multiplier(float(state.get("recovery_multiplier", 1.0)))
+	_last_request_failed = bool(state.get("last_request_failed", false))
+	set_process(_running)
+	return true
 
 
 func _process(delta: float) -> void:

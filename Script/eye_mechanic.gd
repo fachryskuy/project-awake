@@ -11,6 +11,8 @@ const MAX_RED_TINT_ALPHA := 0.5
 
 var opening := 0.0
 var dryness := 0.0
+var dryness_multiplier := 1.0
+var recovery_multiplier := 1.0
 var _dragging := false
 var _dragging_upper_lid := true
 
@@ -33,8 +35,25 @@ func _process(delta: float) -> void:
 
 	if is_open():
 		if dryness < MAX_DRYNESS:
-			dryness = minf(dryness + DRYNESS_RATE * delta, MAX_DRYNESS)
+			var step := maxf(delta, 0.0)
+			dryness = minf(dryness + DRYNESS_RATE * dryness_multiplier * step, MAX_DRYNESS)
 			queue_redraw()
+
+
+func set_dryness_multiplier(multiplier: float) -> void:
+	dryness_multiplier = maxf(multiplier, 0.0)
+
+
+func get_dryness_multiplier() -> float:
+	return dryness_multiplier
+
+
+func set_recovery_multiplier(multiplier: float) -> void:
+	recovery_multiplier = maxf(multiplier, 0.0)
+
+
+func get_recovery_multiplier() -> float:
+	return recovery_multiplier
 
 
 func get_dryness_ratio() -> float:
@@ -79,6 +98,28 @@ func _set_opening(value: float) -> void:
 
 func is_open() -> bool:
 	return opening > CLOSED_THRESHOLD
+
+
+func get_save_state() -> Dictionary:
+	return {
+		"opening": opening,
+		"dryness": dryness,
+		"dryness_multiplier": dryness_multiplier,
+		"recovery_multiplier": recovery_multiplier,
+	}
+
+
+func restore_save_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	opening = clampf(float(state.get("opening", 1.0)), 0.0, 1.0)
+	dryness = clampf(float(state.get("dryness", 0.0)), 0.0, MAX_DRYNESS)
+	set_dryness_multiplier(float(state.get("dryness_multiplier", 1.0)))
+	set_recovery_multiplier(float(state.get("recovery_multiplier", 1.0)))
+	if not is_open():
+		dryness = 0.0
+	_dragging = false
+	queue_redraw()
 
 
 func _draw() -> void:

@@ -152,6 +152,75 @@ func get_typed_count() -> int:
 	return _typed_count
 
 
+func get_save_state() -> Dictionary:
+	return {
+		"state": get_state_name(),
+		"index": _index,
+		"text": _text,
+		"typed_count": _typed_count,
+		"mistakes": _mistakes,
+		"time_total": _time_total,
+		"time_left": _time_left,
+		"result_left": _result_left,
+		"last_wrong": _last_wrong,
+		"result_text": _result_label.text if is_node_ready() else "",
+		"result_color": _result_label.get_theme_color("font_color").to_html() if is_node_ready() else "",
+	}
+
+
+func restore_save_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+
+	_kill_fade()
+	_index = int(state.get("index", -1))
+	_text = str(state.get("text", ""))
+	_typed_count = clampi(int(state.get("typed_count", 0)), 0, _text.length())
+	_mistakes = maxi(int(state.get("mistakes", 0)), 0)
+	_time_total = maxf(float(state.get("time_total", 0.0)), 0.1)
+	_time_left = clampf(float(state.get("time_left", _time_total)), 0.0, _time_total)
+	_result_left = maxf(float(state.get("result_left", 0.0)), 0.0)
+	_last_wrong = bool(state.get("last_wrong", false))
+
+	match str(state.get("state", "idle")):
+		"typing":
+			_state = State.TYPING
+		"result":
+			_state = State.RESULT
+		_:
+			_state = State.IDLE
+
+	if _state == State.IDLE:
+		_index = -1
+		_text = ""
+		_typed_count = 0
+		_mistakes = 0
+		_panel.visible = false
+		_panel.modulate.a = 0.0
+		_result_label.visible = false
+		_hint_label.visible = true
+		_time_label.text = ""
+		_mistake_label.text = ""
+		set_process(false)
+		return
+
+	_panel.position = ui_position
+	_panel.visible = true
+	_panel.modulate.a = 1.0
+	_slip_number.text = "No. %02d" % (_index + 1)
+	var is_result := _state == State.RESULT
+	_hint_label.visible = not is_result
+	_result_label.visible = is_result
+	if is_result:
+		_result_label.text = str(state.get("result_text", "Result."))
+		var color_html := str(state.get("result_color", ""))
+		if not color_html.is_empty():
+			_result_label.add_theme_color_override("font_color", Color.from_string(color_html, Color("#4d694d")))
+	_update_ui()
+	_emit_time()
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return

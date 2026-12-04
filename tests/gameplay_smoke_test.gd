@@ -113,6 +113,31 @@ func _test_eye() -> void:
 	eye._process(1.0)
 	_check(is_equal_approx(eye.dryness, 5.0), "open eye builds dryness over time")
 
+	eye.dryness = 0.0
+	eye.set_dryness_multiplier(0.75)
+	eye._process(1.0)
+	_check(is_equal_approx(eye.dryness, 3.75), "easy dryness multiplier slows dryness accumulation")
+
+	eye.dryness = 0.0
+	eye.set_dryness_multiplier(1.30)
+	eye._process(1.0)
+	_check(is_equal_approx(eye.dryness, 6.50), "hard dryness multiplier accelerates dryness accumulation")
+
+	eye.dryness = 0.0
+	for _step in range(60):
+		eye._process(1.0 / 60.0)
+	_check(
+		absf(eye.dryness - 6.50) < 0.001,
+		"eye dryness accumulation remains frame-rate independent"
+	)
+
+	eye.dryness = EyeMechanic.MAX_DRYNESS - 1.0
+	eye._process(10.0)
+	_check(is_equal_approx(eye.dryness, EyeMechanic.MAX_DRYNESS), "eye dryness never exceeds MAX_DRYNESS")
+	_check(is_equal_approx(eye.get_dryness_ratio(), 1.0), "eye dryness ratio clamps at 1.0")
+	eye.set_dryness_multiplier(1.0)
+	eye.dryness = 0.0
+
 	eye._set_opening(0.0)
 	_check(eye.dryness == 0.0, "closing an eye instantly resets dryness to zero")
 
@@ -196,6 +221,47 @@ func _test_health() -> void:
 		is_equal_approx(health_before - health.health, expected_damage),
 		"oxygen and eye damage stack"
 	)
+
+	health.set_damage_multiplier(0.75)
+	health.set_oxygen_depleted(true)
+	health.set_eye_dryness(0.0)
+	health_before = health.health
+	health._process(1.0)
+	_check(
+		is_equal_approx(health_before - health.health, health.oxygen_depletion_damage_per_second * 0.75),
+		"damage multiplier scales oxygen depletion HP damage"
+	)
+
+	health.set_damage_multiplier(1.35)
+	health.set_oxygen_depleted(false)
+	health.set_eye_dryness(threshold)
+	health_before = health.health
+	health._process(1.0)
+	_check(
+		is_equal_approx(health_before - health.health, health.eye_critical_damage_per_second * 1.35),
+		"damage multiplier scales critical eye dryness HP damage"
+	)
+
+	health.set_eye_dryness(threshold - 0.01)
+	health_before = health.health
+	health._process(1.0)
+	_check(
+		health.health == health_before,
+		"damage multiplier does not change the eye critical threshold"
+	)
+
+	var frame_health := health.health
+	health.set_oxygen_depleted(true)
+	for _step in range(60):
+		health._process(1.0 / 60.0)
+	_check(
+		absf((frame_health - health.health) - health.oxygen_depletion_damage_per_second * 1.35) < 0.001,
+		"HP damage scaling remains frame-rate independent"
+	)
+
+	health.set_damage_multiplier(1.0)
+	health.set_oxygen_depleted(false)
+	health.set_eye_dryness(0.0)
 
 	_game_manager.pause_game()
 	health_before = health.health
@@ -589,15 +655,15 @@ func _test_main_integration() -> void:
 		)
 		_check(director.get_phase_name() == "early", "main scene starts in the early phase")
 		_check(
-			is_equal_approx(breathing.drain_multiplier, 1.20),
+			is_equal_approx(breathing.drain_multiplier, 1.30),
 			"main breathing applies the hard drain base exactly once"
 		)
 		_check(
-			is_equal_approx(breathing.refill_multiplier, 0.90),
+			is_equal_approx(breathing.refill_multiplier, 0.78),
 			"main breathing applies the hard refill base exactly once"
 		)
 		_check(
-			is_equal_approx(scheduler.get_interval_multiplier(), 0.85),
+			is_equal_approx(scheduler.get_interval_multiplier(), 0.75),
 			"main scheduler applies the hard request interval base exactly once"
 		)
 		_check(
@@ -608,6 +674,20 @@ func _test_main_integration() -> void:
 			is_equal_approx(scheduler.get_recovery_multiplier(), director.get_effective_recovery_multiplier()),
 			"scheduler recovery matches the single effective difficulty value"
 		)
+		_check(
+			is_equal_approx(left_eye.get_dryness_multiplier(), 1.30)
+			and is_equal_approx(right_eye.get_dryness_multiplier(), 1.30),
+			"main eyes apply the hard dryness accumulation base exactly once"
+		)
+		_check(
+			is_equal_approx(left_eye.get_recovery_multiplier(), 0.80)
+			and is_equal_approx(right_eye.get_recovery_multiplier(), 0.80),
+			"main eyes apply the hard dryness recovery base exactly once"
+		)
+		_check(
+			is_equal_approx(health.get_damage_multiplier(), 1.35),
+			"main health applies the hard HP damage base exactly once"
+		)
 
 		var typing_started := typing.start_request(0)
 		_check(typing_started, "typing can start for the drain integration check")
@@ -615,13 +695,13 @@ func _test_main_integration() -> void:
 			_check(
 				is_equal_approx(
 					breathing.drain_multiplier,
-					1.20 * main.typing_drain_multiplier
+					1.30 * main.typing_drain_multiplier
 				),
 				"typing drain applies once on top of the effective base"
 			)
 			typing.cancel_request()
 			_check(
-				is_equal_approx(breathing.drain_multiplier, 1.20),
+				is_equal_approx(breathing.drain_multiplier, 1.30),
 				"typing drain is removed cleanly after the request"
 			)
 
@@ -634,23 +714,31 @@ func _test_main_integration() -> void:
 		_check(
 			is_equal_approx(
 				breathing.drain_multiplier,
-				1.20 * director.max_oxygen_drain_multiplier
+				director.get_effective_oxygen_drain_multiplier()
 			),
 			"difficulty changes reach the oxygen drain rate"
 		)
 		_check(
 			is_equal_approx(
 				breathing.refill_multiplier,
-				0.90 * director.min_oxygen_refill_multiplier
+				director.get_effective_oxygen_refill_multiplier()
 			),
 			"difficulty changes reach the oxygen refill rate"
 		)
 		_check(
 			is_equal_approx(
 				scheduler.get_interval_multiplier(),
-				0.85 * director.min_request_interval_multiplier
+				director.get_effective_request_interval_multiplier()
 			),
 			"difficulty changes reach the request interval"
+		)
+		_check(
+			is_equal_approx(
+				scheduler.get_recovery_multiplier(),
+				director.get_effective_recovery_multiplier()
+			)
+			and scheduler.get_recovery_multiplier() < 1.0,
+			"hard late-game recovery below 1.0 reaches the request scheduler without being clamped"
 		)
 		director.early_game_duration = 60.0
 		director.mid_game_duration = 90.0
@@ -746,11 +834,12 @@ func _test_main_integration() -> void:
 	hp_before = health.health
 	health._process(1.0)
 	var expected_damage := (
-		health.oxygen_depletion_damage_per_second + health.eye_critical_damage_per_second
+		(health.oxygen_depletion_damage_per_second + health.eye_critical_damage_per_second)
+		* health.get_damage_multiplier()
 	)
 	_check(
 		is_equal_approx(hp_before - health.health, expected_damage),
-		"oxygen and eye damage stack in the main scene"
+		"oxygen and eye damage stack with difficulty scaling in the main scene"
 	)
 
 	_game_manager.pause_game()
@@ -801,6 +890,20 @@ func _test_main_integration() -> void:
 		)
 	_check(breathing.drain_multiplier == 1.0, "game over resets the difficulty drain multiplier")
 	_check(breathing.refill_multiplier == 1.0, "game over resets the difficulty refill multiplier")
+	_check(
+		is_equal_approx(left_eye.get_dryness_multiplier(), 1.0)
+		and is_equal_approx(right_eye.get_dryness_multiplier(), 1.0),
+		"game over resets eye dryness multipliers"
+	)
+	_check(
+		is_equal_approx(left_eye.get_recovery_multiplier(), 1.0)
+		and is_equal_approx(right_eye.get_recovery_multiplier(), 1.0),
+		"game over resets eye recovery multipliers"
+	)
+	_check(
+		is_equal_approx(health.get_damage_multiplier(), 1.0),
+		"game over resets the HP damage multiplier"
+	)
 	_check(overlay.visible, "game over overlay becomes visible")
 	_check(not breathing.visible, "breathing HUD hides on game over")
 	_check(breathing._hold_button.disabled, "game over disables the breathing button")
@@ -868,16 +971,30 @@ func _test_main_integration() -> void:
 		)
 		_check(director.get_phase_name() == "early", "retry resets the difficulty phase")
 		_check(
-			is_equal_approx(breathing.drain_multiplier, 1.20),
+			is_equal_approx(breathing.drain_multiplier, 1.30),
 			"retry restores the hard drain base without adaptive values"
 		)
 		_check(
-			is_equal_approx(breathing.refill_multiplier, 0.90),
+			is_equal_approx(breathing.refill_multiplier, 0.78),
 			"retry restores the hard refill base without adaptive values"
 		)
 		_check(
-			is_equal_approx(scheduler.get_interval_multiplier(), 0.85),
+			is_equal_approx(scheduler.get_interval_multiplier(), 0.75),
 			"retry restores the hard request interval without adaptive values"
+		)
+		_check(
+			is_equal_approx(left_eye.get_dryness_multiplier(), 1.30)
+			and is_equal_approx(right_eye.get_dryness_multiplier(), 1.30),
+			"retry restores the hard eye dryness accumulation without adaptive values"
+		)
+		_check(
+			is_equal_approx(left_eye.get_recovery_multiplier(), 0.80)
+			and is_equal_approx(right_eye.get_recovery_multiplier(), 0.80),
+			"retry restores the hard eye recovery multiplier"
+		)
+		_check(
+			is_equal_approx(health.get_damage_multiplier(), 1.35),
+			"retry restores the hard HP damage multiplier"
 		)
 
 	breathing._on_hold_started()

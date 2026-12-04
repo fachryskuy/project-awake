@@ -18,12 +18,22 @@ const BASE_PRESETS := {
 			"Requests arrive less frequently.",
 			"Recovery is more forgiving.",
 		],
-		"oxygen_drain_multiplier": 0.85,
-		"oxygen_refill_multiplier": 1.15,
-		"request_interval_multiplier": 1.20,
-		"recovery_multiplier": 1.20,
-		"emergency_frequency_multiplier": 0.80,
-		"emergency_difficulty_multiplier": 0.85,
+		"oxygen_drain_multiplier": 0.72,
+		"oxygen_refill_multiplier": 1.30,
+		"request_interval_multiplier": 1.35,
+		"recovery_multiplier": 1.30,
+		"eye_dryness_accumulation_multiplier": 0.75,
+		"eye_dryness_recovery_multiplier": 1.25,
+		"hp_damage_multiplier": 0.75,
+		"emergency_frequency_multiplier": 0.75,
+		"emergency_difficulty_multiplier": 0.75,
+		"adaptive_scale": 0.65,
+		"adaptive_increase_step_scale": 0.60,
+		"adaptive_decrease_step_scale": 1.25,
+		"adaptive_positive_offset_scale": 0.55,
+		"adaptive_negative_offset_scale": 1.25,
+		"consecutive_successes_offset": 1,
+		"relief_duration_scale": 1.25,
 	},
 	"normal": {
 		"id": "normal",
@@ -38,8 +48,18 @@ const BASE_PRESETS := {
 		"oxygen_refill_multiplier": 1.00,
 		"request_interval_multiplier": 1.00,
 		"recovery_multiplier": 1.00,
+		"eye_dryness_accumulation_multiplier": 1.00,
+		"eye_dryness_recovery_multiplier": 1.00,
+		"hp_damage_multiplier": 1.00,
 		"emergency_frequency_multiplier": 1.00,
 		"emergency_difficulty_multiplier": 1.00,
+		"adaptive_scale": 1.00,
+		"adaptive_increase_step_scale": 1.00,
+		"adaptive_decrease_step_scale": 1.00,
+		"adaptive_positive_offset_scale": 1.00,
+		"adaptive_negative_offset_scale": 1.00,
+		"consecutive_successes_offset": 0,
+		"relief_duration_scale": 1.00,
 	},
 	"hard": {
 		"id": "hard",
@@ -50,12 +70,22 @@ const BASE_PRESETS := {
 			"Requests arrive more frequently.",
 			"Recovery is less forgiving.",
 		],
-		"oxygen_drain_multiplier": 1.20,
-		"oxygen_refill_multiplier": 0.90,
-		"request_interval_multiplier": 0.85,
-		"recovery_multiplier": 0.90,
-		"emergency_frequency_multiplier": 1.20,
-		"emergency_difficulty_multiplier": 1.15,
+		"oxygen_drain_multiplier": 1.30,
+		"oxygen_refill_multiplier": 0.78,
+		"request_interval_multiplier": 0.75,
+		"recovery_multiplier": 0.75,
+		"eye_dryness_accumulation_multiplier": 1.30,
+		"eye_dryness_recovery_multiplier": 0.80,
+		"hp_damage_multiplier": 1.35,
+		"emergency_frequency_multiplier": 1.30,
+		"emergency_difficulty_multiplier": 1.25,
+		"adaptive_scale": 1.20,
+		"adaptive_increase_step_scale": 1.35,
+		"adaptive_decrease_step_scale": 0.75,
+		"adaptive_positive_offset_scale": 1.35,
+		"adaptive_negative_offset_scale": 0.65,
+		"consecutive_successes_offset": -1,
+		"relief_duration_scale": 0.85,
 	},
 }
 
@@ -100,6 +130,7 @@ const BASE_PRESETS := {
 @export var min_request_interval_multiplier: float = 0.65
 @export var max_recovery_multiplier: float = 1.40
 @export var relief_recovery_bonus: float = 0.15
+@export var max_eye_dryness_accumulation_multiplier: float = 1.20
 @export var max_emergency_frequency_multiplier: float = 1.50
 @export var max_emergency_difficulty_multiplier: float = 1.60
 
@@ -161,6 +192,11 @@ func set_base_difficulty(difficulty: String) -> bool:
 		return true
 
 	_base_difficulty = candidate
+	_adaptive_offset = clampf(
+		_adaptive_offset,
+		-_max_negative_adaptive_offset(),
+		_max_positive_adaptive_offset()
+	)
 	difficulty_changed.emit(_difficulty, _phase)
 	return true
 
@@ -280,33 +316,56 @@ func get_performance_score() -> float:
 
 
 func get_adaptive_oxygen_drain_multiplier() -> float:
-	return lerpf(1.0, max_oxygen_drain_multiplier, _difficulty_ratio())
+	var max_drain := 1.0 + (max_oxygen_drain_multiplier - 1.0) * _adaptive_scale()
+	return lerpf(1.0, max_drain, _difficulty_ratio())
 
 
 func get_adaptive_oxygen_refill_multiplier() -> float:
-	return lerpf(1.0, min_oxygen_refill_multiplier, _difficulty_ratio())
+	var min_refill := clampf(1.0 - (1.0 - min_oxygen_refill_multiplier) * _adaptive_scale(), 0.25, 1.0)
+	return lerpf(1.0, min_refill, _difficulty_ratio())
 
 
 func get_adaptive_request_interval_multiplier() -> float:
-	var multiplier := lerpf(1.0, min_request_interval_multiplier, _difficulty_ratio())
+	var min_interval := clampf(
+		1.0 - (1.0 - min_request_interval_multiplier) * _adaptive_scale(),
+		0.25,
+		1.0
+	)
+	var multiplier := lerpf(1.0, min_interval, _difficulty_ratio())
 	if _relief_timer > 0.0:
 		multiplier += relief_recovery_bonus
-	return clampf(multiplier, min_request_interval_multiplier, 1.0)
+	return clampf(multiplier, min_interval, 1.0)
 
 
 func get_adaptive_recovery_multiplier() -> float:
-	var multiplier := lerpf(max_recovery_multiplier, 1.0, _difficulty_ratio())
+	var recovery_progress := minf(_difficulty_ratio() * _adaptive_scale(), 1.0)
+	var multiplier := lerpf(max_recovery_multiplier, 1.0, recovery_progress)
 	if _relief_timer > 0.0:
 		multiplier += relief_recovery_bonus
 	return clampf(multiplier, 1.0, max_recovery_multiplier)
 
 
+func get_adaptive_eye_dryness_accumulation_multiplier() -> float:
+	var max_acc := 1.0 + (max_eye_dryness_accumulation_multiplier - 1.0) * _adaptive_scale()
+	return lerpf(1.0, max_acc, _difficulty_ratio())
+
+
+func get_adaptive_eye_dryness_recovery_multiplier() -> float:
+	return 1.0
+
+
+func get_adaptive_hp_damage_multiplier() -> float:
+	return 1.0
+
+
 func get_adaptive_emergency_frequency_multiplier() -> float:
-	return lerpf(1.0, max_emergency_frequency_multiplier, _difficulty_ratio())
+	var max_freq := 1.0 + (max_emergency_frequency_multiplier - 1.0) * _adaptive_scale()
+	return lerpf(1.0, max_freq, _difficulty_ratio())
 
 
 func get_adaptive_emergency_difficulty_multiplier() -> float:
-	return lerpf(1.0, max_emergency_difficulty_multiplier, _difficulty_ratio())
+	var max_diff := 1.0 + (max_emergency_difficulty_multiplier - 1.0) * _adaptive_scale()
+	return lerpf(1.0, max_diff, _difficulty_ratio())
 
 
 func get_effective_oxygen_drain_multiplier() -> float:
@@ -323,6 +382,24 @@ func get_effective_request_interval_multiplier() -> float:
 
 func get_effective_recovery_multiplier() -> float:
 	return _base_multiplier("recovery_multiplier") * get_adaptive_recovery_multiplier()
+
+
+func get_effective_eye_dryness_accumulation_multiplier() -> float:
+	return (
+		_base_multiplier("eye_dryness_accumulation_multiplier")
+		* get_adaptive_eye_dryness_accumulation_multiplier()
+	)
+
+
+func get_effective_eye_dryness_recovery_multiplier() -> float:
+	return (
+		_base_multiplier("eye_dryness_recovery_multiplier")
+		* get_adaptive_eye_dryness_recovery_multiplier()
+	)
+
+
+func get_effective_hp_damage_multiplier() -> float:
+	return _base_multiplier("hp_damage_multiplier") * get_adaptive_hp_damage_multiplier()
 
 
 func get_effective_emergency_frequency_multiplier() -> float:
@@ -367,6 +444,9 @@ func get_debug_snapshot() -> Dictionary:
 			"oxygen_refill": get_adaptive_oxygen_refill_multiplier(),
 			"request_interval": get_adaptive_request_interval_multiplier(),
 			"recovery": get_adaptive_recovery_multiplier(),
+			"eye_dryness_accumulation": get_adaptive_eye_dryness_accumulation_multiplier(),
+			"eye_dryness_recovery": get_adaptive_eye_dryness_recovery_multiplier(),
+			"hp_damage": get_adaptive_hp_damage_multiplier(),
 			"emergency_frequency": get_adaptive_emergency_frequency_multiplier(),
 			"emergency_difficulty": get_adaptive_emergency_difficulty_multiplier(),
 		},
@@ -375,14 +455,134 @@ func get_debug_snapshot() -> Dictionary:
 			"oxygen_refill": get_effective_oxygen_refill_multiplier(),
 			"request_interval": get_effective_request_interval_multiplier(),
 			"recovery": get_effective_recovery_multiplier(),
+			"eye_dryness_accumulation": get_effective_eye_dryness_accumulation_multiplier(),
+			"eye_dryness_recovery": get_effective_eye_dryness_recovery_multiplier(),
+			"hp_damage": get_effective_hp_damage_multiplier(),
 			"emergency_frequency": get_effective_emergency_frequency_multiplier(),
 			"emergency_difficulty": get_effective_emergency_difficulty_multiplier(),
 		},
 	}
 
 
+func get_save_state() -> Dictionary:
+	return {
+		"difficulty": _difficulty,
+		"survival_time": _survival_time,
+		"adaptive_offset": _adaptive_offset,
+		"relief_timer": _relief_timer,
+		"evaluation_timer": _evaluation_timer,
+		"adjustment_count": _adjustment_count,
+		"phase": int(_phase),
+		"challenge_active": _challenge_active,
+		"results": _results.duplicate(),
+		"results_since_adjustment": _results_since_adjustment,
+		"consecutive_successes": _consecutive_successes,
+		"consecutive_failures": _consecutive_failures,
+		"total_successes": _total_successes,
+		"total_failures": _total_failures,
+		"hp_ratio": _hp_ratio,
+		"oxygen_ratio": _oxygen_ratio,
+		"hp_critical": _hp_critical,
+		"oxygen_depleted": _oxygen_depleted,
+		"critical_events": _critical_events.duplicate(),
+	}
+
+
+func restore_save_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+
+	_difficulty = clampf(
+		float(state.get("difficulty", min_difficulty)), min_difficulty, max_difficulty
+	)
+	_survival_time = maxf(float(state.get("survival_time", 0.0)), 0.0)
+	_adaptive_offset = clampf(
+		float(state.get("adaptive_offset", 0.0)),
+		-_max_negative_adaptive_offset(),
+		_max_positive_adaptive_offset()
+	)
+	_relief_timer = maxf(float(state.get("relief_timer", 0.0)), 0.0)
+	_evaluation_timer = maxf(float(state.get("evaluation_timer", 0.0)), 0.0)
+	_adjustment_count = maxi(int(state.get("adjustment_count", 0)), 0)
+	_challenge_active = bool(state.get("challenge_active", false))
+
+	match int(state.get("phase", 0)):
+		1:
+			_phase = Phase.MID
+		2:
+			_phase = Phase.LATE
+		_:
+			_phase = Phase.EARLY
+
+	_results.clear()
+	for value in state.get("results", []):
+		if _results.size() >= performance_window_size:
+			break
+		_results.append(bool(value))
+	_results_since_adjustment = maxi(int(state.get("results_since_adjustment", 0)), 0)
+	_consecutive_successes = maxi(int(state.get("consecutive_successes", 0)), 0)
+	_consecutive_failures = maxi(int(state.get("consecutive_failures", 0)), 0)
+	_total_successes = maxi(int(state.get("total_successes", 0)), 0)
+	_total_failures = maxi(int(state.get("total_failures", 0)), 0)
+
+	_hp_ratio = clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+	_oxygen_ratio = clampf(float(state.get("oxygen_ratio", 1.0)), 0.0, 1.0)
+	_hp_critical = bool(state.get("hp_critical", false))
+	_oxygen_depleted = bool(state.get("oxygen_depleted", false))
+
+	_critical_events.clear()
+	for value in state.get("critical_events", []):
+		_critical_events.append(maxf(float(value), 0.0))
+
+
 func _base_multiplier(key: String) -> float:
 	return float(get_base_preset().get(key, 1.0))
+
+
+func _adaptive_scale() -> float:
+	return maxf(float(get_base_preset().get("adaptive_scale", 1.0)), 0.0)
+
+
+func _max_positive_adaptive_offset() -> float:
+	return clampf(
+		max_adaptive_offset * maxf(float(get_base_preset().get("adaptive_positive_offset_scale", 1.0)), 0.0),
+		0.0,
+		1.0
+	)
+
+
+func _max_negative_adaptive_offset() -> float:
+	return clampf(
+		max_adaptive_offset * maxf(float(get_base_preset().get("adaptive_negative_offset_scale", 1.0)), 0.0),
+		0.0,
+		1.0
+	)
+
+
+func _effective_increase_step() -> float:
+	return adaptive_increase_step * maxf(
+		float(get_base_preset().get("adaptive_increase_step_scale", 1.0)),
+		0.0
+	)
+
+
+func _effective_decrease_step() -> float:
+	return adaptive_decrease_step * maxf(
+		float(get_base_preset().get("adaptive_decrease_step_scale", 1.0)),
+		0.0
+	)
+
+
+func _effective_consecutive_successes_for_increase() -> int:
+	var offset := int(get_base_preset().get("consecutive_successes_offset", 0))
+	return maxi(min_consecutive_successes_for_increase + offset, 1)
+
+
+func _effective_relief_duration() -> float:
+	return relief_duration_seconds * maxf(
+		float(get_base_preset().get("relief_duration_scale", 1.0)),
+		0.0
+	)
 
 
 func _get_base_multipliers() -> Dictionary:
@@ -391,6 +591,9 @@ func _get_base_multipliers() -> Dictionary:
 		"oxygen_refill": _base_multiplier("oxygen_refill_multiplier"),
 		"request_interval": _base_multiplier("request_interval_multiplier"),
 		"recovery": _base_multiplier("recovery_multiplier"),
+		"eye_dryness_accumulation": _base_multiplier("eye_dryness_accumulation_multiplier"),
+		"eye_dryness_recovery": _base_multiplier("eye_dryness_recovery_multiplier"),
+		"hp_damage": _base_multiplier("hp_damage_multiplier"),
 		"emergency_frequency": _base_multiplier("emergency_frequency_multiplier"),
 		"emergency_difficulty": _base_multiplier("emergency_difficulty_multiplier"),
 	}
@@ -472,27 +675,28 @@ func _evaluate_performance() -> void:
 	var enough_history := _results.size() >= min_results_for_adjustment
 	var has_new_results := _results_since_adjustment > 0
 
+	var relief_duration := _effective_relief_duration()
 	var should_relieve := false
 	if hp_critical or oxygen_depleted:
 		should_relieve = has_new_results or _relief_timer <= 0.0
 		if not should_relieve:
-			_relief_timer = maxf(_relief_timer, relief_duration_seconds)
+			_relief_timer = maxf(_relief_timer, relief_duration)
 	elif enough_history and has_new_results:
 		should_relieve = _consecutive_failures >= failures_for_relief
 		should_relieve = should_relieve or performance < struggling_performance_threshold
 
 	if should_relieve:
-		_adjust_adaptive_offset(-adaptive_decrease_step)
-		_relief_timer = maxf(_relief_timer, relief_duration_seconds)
+		_adjust_adaptive_offset(-_effective_decrease_step())
+		_relief_timer = maxf(_relief_timer, relief_duration)
 	elif (
 		enough_history
 		and has_new_results
 		and not _challenge_active
-		and _consecutive_successes >= min_consecutive_successes_for_increase
+		and _consecutive_successes >= _effective_consecutive_successes_for_increase()
 		and performance >= good_performance_threshold
 		and critical_events == 0
 	):
-		_adjust_adaptive_offset(adaptive_increase_step)
+		_adjust_adaptive_offset(_effective_increase_step())
 
 	if debug_logging:
 		_print_debug()
@@ -500,7 +704,11 @@ func _evaluate_performance() -> void:
 
 func _adjust_adaptive_offset(amount: float) -> void:
 	var previous := _adaptive_offset
-	_adaptive_offset = clampf(_adaptive_offset + amount, -max_adaptive_offset, max_adaptive_offset)
+	_adaptive_offset = clampf(
+		_adaptive_offset + amount,
+		-_max_negative_adaptive_offset(),
+		_max_positive_adaptive_offset()
+	)
 	_results_since_adjustment = 0
 	if not is_equal_approx(previous, _adaptive_offset):
 		_adjustment_count += 1
@@ -620,6 +828,7 @@ func _validate_config() -> void:
 	min_request_interval_multiplier = clampf(min_request_interval_multiplier, 0.25, 1.0)
 	max_recovery_multiplier = maxf(max_recovery_multiplier, 1.0)
 	relief_recovery_bonus = maxf(relief_recovery_bonus, 0.0)
+	max_eye_dryness_accumulation_multiplier = maxf(max_eye_dryness_accumulation_multiplier, 1.0)
 	max_emergency_frequency_multiplier = maxf(max_emergency_frequency_multiplier, 1.0)
 	max_emergency_difficulty_multiplier = maxf(max_emergency_difficulty_multiplier, 1.0)
 

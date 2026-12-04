@@ -85,14 +85,19 @@ func _update_selection_ui() -> void:
 	if has_selection:
 		var preset := DifficultyDirector.get_preset(_selected_difficulty)
 		var display_name := str(preset.get("name", "")).capitalize()
-		_status_label.text = "%s selected." % display_name
+		_status_label.text = "%s selected. Your new campaign begins when you start." % display_name
 	else:
 		_status_label.text = "Select a difficulty to begin."
 
 
 func _on_start_button_pressed() -> void:
-	if _starting or not confirm_selection():
+	if _starting or not DifficultyDirector.is_valid_base_difficulty(_selected_difficulty):
 		return
+	var creation := SaveManager.create_new_game(_selected_difficulty)
+	if not bool(creation.get("ok", false)):
+		_status_label.text = str(creation.get("error", "Could not create the save."))
+		return
+	confirm_selection()
 
 	_starting = true
 	_start_button.disabled = true

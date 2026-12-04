@@ -11,37 +11,53 @@ const PHASE_MID := 1
 const PHASE_LATE := 2
 
 const EASY_VALUES := {
-	"oxygen_drain_multiplier": 0.85,
-	"oxygen_refill_multiplier": 1.15,
-	"request_interval_multiplier": 1.20,
-	"recovery_multiplier": 1.20,
-	"emergency_frequency_multiplier": 0.80,
-	"emergency_difficulty_multiplier": 0.85,
+	"oxygen_drain_multiplier": 0.72,
+	"oxygen_refill_multiplier": 1.30,
+	"request_interval_multiplier": 1.35,
+	"recovery_multiplier": 1.30,
+	"eye_dryness_accumulation_multiplier": 0.75,
+	"eye_dryness_recovery_multiplier": 1.25,
+	"hp_damage_multiplier": 0.75,
+	"emergency_frequency_multiplier": 0.75,
+	"emergency_difficulty_multiplier": 0.75,
 }
 const NORMAL_VALUES := {
 	"oxygen_drain_multiplier": 1.00,
 	"oxygen_refill_multiplier": 1.00,
 	"request_interval_multiplier": 1.00,
 	"recovery_multiplier": 1.00,
+	"eye_dryness_accumulation_multiplier": 1.00,
+	"eye_dryness_recovery_multiplier": 1.00,
+	"hp_damage_multiplier": 1.00,
 	"emergency_frequency_multiplier": 1.00,
 	"emergency_difficulty_multiplier": 1.00,
 }
 const HARD_VALUES := {
-	"oxygen_drain_multiplier": 1.20,
-	"oxygen_refill_multiplier": 0.90,
-	"request_interval_multiplier": 0.85,
-	"recovery_multiplier": 0.90,
-	"emergency_frequency_multiplier": 1.20,
-	"emergency_difficulty_multiplier": 1.15,
+	"oxygen_drain_multiplier": 1.30,
+	"oxygen_refill_multiplier": 0.78,
+	"request_interval_multiplier": 0.75,
+	"recovery_multiplier": 0.75,
+	"eye_dryness_accumulation_multiplier": 1.30,
+	"eye_dryness_recovery_multiplier": 0.80,
+	"hp_damage_multiplier": 1.35,
+	"emergency_frequency_multiplier": 1.30,
+	"emergency_difficulty_multiplier": 1.25,
 }
+const HARD_ADAPTIVE_SCALE := 1.20
+const EASY_ADAPTIVE_SCALE := 0.65
 
 var _checks := 0
 var _failures: Array[String] = []
 var _game_manager: Node
+var _save_manager: Node
 
 
 func _initialize() -> void:
 	_game_manager = root.get_node("GameManager")
+	_save_manager = root.get_node("SaveManager")
+	_save_manager.set_storage_root_for_testing(
+		"user://difficulty_director_test_%d" % Time.get_ticks_msec()
+	)
 	_run_tests()
 
 
@@ -62,6 +78,10 @@ func _run_tests() -> void:
 
 	print("== Difficulty director: preset differences and ceilings ==")
 	_test_preset_differences()
+
+	print("== Difficulty director: preset adaptive escalation & non-convergence ==")
+	_test_adaptive_escalation_per_preset()
+	_test_non_convergence()
 
 	print("== Difficulty director: good performance ==")
 	_test_good_performance()
@@ -101,6 +121,9 @@ func _run_tests() -> void:
 
 	print("== Difficulty director: breathing refill scaling ==")
 	await _test_breathing_refill_scaling()
+
+	print("== Difficulty director: gameplay consumption across presets ==")
+	await _test_main_gameplay_consumption()
 
 	print("== Difficulty selection: UI flow ==")
 	await _test_difficulty_selection_ui()
@@ -202,6 +225,18 @@ func _test_initial_state() -> void:
 		is_equal_approx(director.get_effective_emergency_difficulty_multiplier(), 1.0),
 		"normal emergency difficulty starts neutral"
 	)
+	_check(
+		is_equal_approx(director.get_effective_eye_dryness_accumulation_multiplier(), 1.0),
+		"normal starts with the expected eye dryness accumulation"
+	)
+	_check(
+		is_equal_approx(director.get_effective_eye_dryness_recovery_multiplier(), 1.0),
+		"normal starts with the expected eye dryness recovery"
+	)
+	_check(
+		is_equal_approx(director.get_effective_hp_damage_multiplier(), 1.0),
+		"normal starts with the expected HP damage multiplier"
+	)
 	_check(director.get_recent_success_rate() < 0.0, "no request history exists at start")
 	_check(director.get_adjustment_count() == 0, "no adaptive adjustments happen at start")
 	director.free()
@@ -238,6 +273,9 @@ func _check_preset(id: String, expected: Dictionary, display_name: String) -> vo
 	var adaptive_refill := director.get_adaptive_oxygen_refill_multiplier()
 	var adaptive_interval := director.get_adaptive_request_interval_multiplier()
 	var adaptive_recovery := director.get_adaptive_recovery_multiplier()
+	var adaptive_eye_acc := director.get_adaptive_eye_dryness_accumulation_multiplier()
+	var adaptive_eye_rec := director.get_adaptive_eye_dryness_recovery_multiplier()
+	var adaptive_hp_dmg := director.get_adaptive_hp_damage_multiplier()
 	var adaptive_emergency := director.get_adaptive_emergency_frequency_multiplier()
 	var adaptive_emergency_difficulty := director.get_adaptive_emergency_difficulty_multiplier()
 
@@ -271,6 +309,27 @@ func _check_preset(id: String, expected: Dictionary, display_name: String) -> vo
 	)
 	_check(
 		is_equal_approx(
+			director.get_effective_eye_dryness_accumulation_multiplier(),
+			float(expected["eye_dryness_accumulation_multiplier"]) * adaptive_eye_acc
+		),
+		"%s effective eye dryness accumulation is base times adaptive" % display_name
+	)
+	_check(
+		is_equal_approx(
+			director.get_effective_eye_dryness_recovery_multiplier(),
+			float(expected["eye_dryness_recovery_multiplier"]) * adaptive_eye_rec
+		),
+		"%s effective eye dryness recovery is base times adaptive" % display_name
+	)
+	_check(
+		is_equal_approx(
+			director.get_effective_hp_damage_multiplier(),
+			float(expected["hp_damage_multiplier"]) * adaptive_hp_dmg
+		),
+		"%s effective HP damage is base times adaptive" % display_name
+	)
+	_check(
+		is_equal_approx(
 			director.get_effective_emergency_frequency_multiplier(),
 			float(expected["emergency_frequency_multiplier"]) * adaptive_emergency
 		),
@@ -287,53 +346,117 @@ func _check_preset(id: String, expected: Dictionary, display_name: String) -> vo
 
 
 func _test_effective_multipliers() -> void:
-	var director := _make_director("hard")
-	_configure_short_run(director)
-	_advance(director, 20.0)
-	_check(is_equal_approx(director.get_adaptive_level(), 1.0), "adaptive level reaches its ceiling")
+	var hard := _make_director("hard")
+	_configure_short_run(hard)
+	_advance(hard, 20.0)
+	var hard_max_drain := 1.0 + (hard.max_oxygen_drain_multiplier - 1.0) * HARD_ADAPTIVE_SCALE
+	var hard_min_refill := 1.0 - (1.0 - hard.min_oxygen_refill_multiplier) * HARD_ADAPTIVE_SCALE
+	var hard_min_interval := 1.0 - (1.0 - hard.min_request_interval_multiplier) * HARD_ADAPTIVE_SCALE
+	var hard_max_eye_acc := 1.0 + (hard.max_eye_dryness_accumulation_multiplier - 1.0) * HARD_ADAPTIVE_SCALE
+	_check(is_equal_approx(hard.get_adaptive_level(), 1.0), "adaptive level reaches its ceiling")
 	_check(
-		is_equal_approx(
-			director.get_adaptive_oxygen_drain_multiplier(),
-			director.max_oxygen_drain_multiplier
-		),
-		"adaptive drain reaches its configured maximum"
+		is_equal_approx(hard.get_adaptive_oxygen_drain_multiplier(), hard_max_drain),
+		"hard adaptive drain scales above baseline maximum"
+	)
+	_check(
+		is_equal_approx(hard.get_adaptive_oxygen_refill_multiplier(), hard_min_refill),
+		"hard adaptive refill scales below baseline minimum"
 	)
 	_check(
 		is_equal_approx(
-			director.get_adaptive_oxygen_refill_multiplier(),
-			director.min_oxygen_refill_multiplier
-		),
-		"adaptive refill reaches its configured minimum"
-	)
-	_check(
-		is_equal_approx(
-			director.get_effective_oxygen_drain_multiplier(),
-			HARD_VALUES["oxygen_drain_multiplier"] * director.max_oxygen_drain_multiplier
+			hard.get_effective_oxygen_drain_multiplier(),
+			HARD_VALUES["oxygen_drain_multiplier"] * hard_max_drain
 		),
 		"hard effective drain combines hard base and maximum adaptive pressure"
 	)
 	_check(
 		is_equal_approx(
-			director.get_effective_oxygen_refill_multiplier(),
-			HARD_VALUES["oxygen_refill_multiplier"] * director.min_oxygen_refill_multiplier
+			hard.get_effective_oxygen_refill_multiplier(),
+			HARD_VALUES["oxygen_refill_multiplier"] * hard_min_refill
 		),
 		"hard effective refill combines hard base and maximum adaptive pressure"
 	)
 	_check(
 		is_equal_approx(
-			director.get_effective_request_interval_multiplier(),
-			HARD_VALUES["request_interval_multiplier"] * director.min_request_interval_multiplier
+			hard.get_effective_request_interval_multiplier(),
+			HARD_VALUES["request_interval_multiplier"] * hard_min_interval
 		),
 		"hard effective request interval combines hard base and maximum adaptive pressure"
 	)
 	_check(
 		is_equal_approx(
-			director.get_effective_recovery_multiplier(),
+			hard.get_effective_recovery_multiplier(),
 			HARD_VALUES["recovery_multiplier"] * 1.0
 		),
 		"hard effective recovery preserves its base at maximum pressure"
 	)
-	director.free()
+	_check(
+		is_equal_approx(
+			hard.get_effective_eye_dryness_accumulation_multiplier(),
+			HARD_VALUES["eye_dryness_accumulation_multiplier"] * hard_max_eye_acc
+		),
+		"hard effective eye dryness accumulation combines hard base and max adaptive pressure"
+	)
+	_check(
+		is_equal_approx(
+			hard.get_effective_hp_damage_multiplier(),
+			HARD_VALUES["hp_damage_multiplier"]
+		),
+		"hard effective HP damage stays controlled by base difficulty"
+	)
+	hard.free()
+
+	var easy := _make_director("easy")
+	_configure_short_run(easy)
+	_advance(easy, 20.0)
+	var easy_max_drain := 1.0 + (easy.max_oxygen_drain_multiplier - 1.0) * EASY_ADAPTIVE_SCALE
+	var easy_min_refill := 1.0 - (1.0 - easy.min_oxygen_refill_multiplier) * EASY_ADAPTIVE_SCALE
+	var easy_min_interval := 1.0 - (1.0 - easy.min_request_interval_multiplier) * EASY_ADAPTIVE_SCALE
+	var easy_min_recovery := lerpf(easy.max_recovery_multiplier, 1.0, EASY_ADAPTIVE_SCALE)
+	var easy_max_eye_acc := 1.0 + (easy.max_eye_dryness_accumulation_multiplier - 1.0) * EASY_ADAPTIVE_SCALE
+	_check(
+		is_equal_approx(
+			easy.get_effective_oxygen_drain_multiplier(),
+			EASY_VALUES["oxygen_drain_multiplier"] * easy_max_drain
+		),
+		"easy effective drain uses gentler adaptive scaling at max pressure"
+	)
+	_check(
+		is_equal_approx(
+			easy.get_effective_oxygen_refill_multiplier(),
+			EASY_VALUES["oxygen_refill_multiplier"] * easy_min_refill
+		),
+		"easy effective refill uses gentler adaptive scaling at max pressure"
+	)
+	_check(
+		is_equal_approx(
+			easy.get_effective_request_interval_multiplier(),
+			EASY_VALUES["request_interval_multiplier"] * easy_min_interval
+		),
+		"easy effective request interval uses gentler adaptive scaling at max pressure"
+	)
+	_check(
+		is_equal_approx(
+			easy.get_effective_recovery_multiplier(),
+			EASY_VALUES["recovery_multiplier"] * easy_min_recovery
+		),
+		"easy effective recovery stays forgiving at max pressure"
+	)
+	_check(
+		is_equal_approx(
+			easy.get_effective_eye_dryness_accumulation_multiplier(),
+			EASY_VALUES["eye_dryness_accumulation_multiplier"] * easy_max_eye_acc
+		),
+		"easy effective eye dryness accumulation uses gentler adaptive scaling at max pressure"
+	)
+	_check(
+		is_equal_approx(
+			easy.get_effective_hp_damage_multiplier(),
+			EASY_VALUES["hp_damage_multiplier"]
+		),
+		"easy effective HP damage stays controlled by base difficulty"
+	)
+	easy.free()
 
 
 func _test_time_progression() -> void:
@@ -462,12 +585,254 @@ func _test_preset_differences() -> void:
 		> normal.get_effective_oxygen_drain_multiplier()
 		and normal.get_effective_oxygen_drain_multiplier()
 		> easy.get_effective_oxygen_drain_multiplier(),
-		"presets stay meaningfully different at maximum adaptive pressure"
+		"presets stay meaningfully different in oxygen drain at maximum adaptive pressure"
+	)
+	_check(
+		easy.get_effective_oxygen_refill_multiplier()
+		> normal.get_effective_oxygen_refill_multiplier()
+		and normal.get_effective_oxygen_refill_multiplier()
+		> hard.get_effective_oxygen_refill_multiplier(),
+		"presets stay meaningfully different in oxygen refill at maximum adaptive pressure"
+	)
+	_check(
+		easy.get_effective_request_interval_multiplier()
+		> normal.get_effective_request_interval_multiplier()
+		and normal.get_effective_request_interval_multiplier()
+		> hard.get_effective_request_interval_multiplier(),
+		"presets stay meaningfully different in request interval at maximum adaptive pressure"
+	)
+	_check(
+		easy.get_effective_recovery_multiplier()
+		> normal.get_effective_recovery_multiplier()
+		and normal.get_effective_recovery_multiplier()
+		> hard.get_effective_recovery_multiplier(),
+		"presets stay meaningfully different in recovery at maximum adaptive pressure"
 	)
 
 	easy.free()
 	normal.free()
 	hard.free()
+
+
+func _test_adaptive_escalation_per_preset() -> void:
+	var easy := _make_director("easy")
+	var normal := _make_director("normal")
+	var hard := _make_director("hard")
+	var directors: Array[DifficultyDirector] = [easy, normal, hard]
+
+	# 2 consecutive successes (after 1 failure to satisfy min_results_for_adjustment) escalate Hard only.
+	for director: DifficultyDirector in directors:
+		_configure_long_time(director)
+		director.update_vitals(1.0, 1.0)
+		director.record_request_result(false)
+		director.record_request_result(true)
+		director.record_request_result(true)
+		_advance(director, 1.05)
+	_check(hard.get_adaptive_offset() > 0.0, "hard escalates after 2 consecutive successes")
+	_check(normal.get_adaptive_offset() == 0.0, "normal does not escalate on 2 consecutive successes")
+	_check(easy.get_adaptive_offset() == 0.0, "easy does not escalate on 2 consecutive successes")
+
+	# Repeated streaks of good performance escalate Hard > Normal > Easy.
+	for director in [easy, normal, hard]:
+		director.start()
+		director.set_process(false)
+		_configure_long_time(director)
+		director.update_vitals(1.0, 1.0)
+		for _cycle in range(8):
+			for _index in range(4):
+				director.record_request_result(true)
+			_advance(director, 1.05)
+	_check(
+		hard.get_adaptive_offset() > normal.get_adaptive_offset()
+		and normal.get_adaptive_offset() > easy.get_adaptive_offset(),
+		"sustained good performance escalates hard more than normal, and normal more than easy"
+	)
+
+	# Relief mechanics work across all three presets and grant Easy deeper relief than Hard.
+	for director: DifficultyDirector in directors:
+		director.start()
+		director.set_process(false)
+		director.early_game_duration = 60.0
+		director.mid_game_duration = 90.0
+		director.late_game_ramp_duration = 150.0
+		director.difficulty_change_rate_per_second = 100.0
+		director.adjustment_cooldown_seconds = 1.0
+		_advance(director, 150.0)
+		var drain_before := director.get_effective_oxygen_drain_multiplier()
+		var interval_before := director.get_effective_request_interval_multiplier()
+		var recovery_before := director.get_effective_recovery_multiplier()
+		for _index in range(3):
+			director.record_request_result(false)
+		_advance(director, 1.05)
+		_check(
+			director.get_relief_remaining() > 0.0,
+			"%s opens a relief window after repeated failures" % director.get_base_difficulty()
+		)
+		_check(
+			director.get_effective_oxygen_drain_multiplier() < drain_before,
+			"%s relief lowers oxygen drain" % director.get_base_difficulty()
+		)
+		_check(
+			director.get_effective_request_interval_multiplier() > interval_before,
+			"%s relief lengthens request interval" % director.get_base_difficulty()
+		)
+		_check(
+			director.get_effective_recovery_multiplier() > recovery_before,
+			"%s relief strengthens recovery" % director.get_base_difficulty()
+		)
+	_check(
+		easy.get_relief_remaining() > normal.get_relief_remaining()
+		and normal.get_relief_remaining() > hard.get_relief_remaining(),
+		"relief window duration scales forgivingly (easy > normal > hard)"
+	)
+	_check(
+		easy.get_effective_recovery_multiplier() > normal.get_effective_recovery_multiplier()
+		and normal.get_effective_recovery_multiplier() > hard.get_effective_recovery_multiplier(),
+		"even during active relief, recovery stays ordered easy > normal > hard"
+	)
+
+	easy.free()
+	normal.free()
+	hard.free()
+
+
+func _test_non_convergence() -> void:
+	# Verify early, mid, and late ordering with standard progression.
+	var stages := [
+		{"name": "early", "time": 10.0},
+		{"name": "mid", "time": 150.0},
+		{"name": "late", "time": 320.0},
+	]
+	for stage in stages:
+		var easy := _make_director("easy")
+		var normal := _make_director("normal")
+		var hard := _make_director("hard")
+		for director in [easy, normal, hard]:
+			director.adjustment_cooldown_seconds = 999.0
+			director.difficulty_change_rate_per_second = 100.0
+			_advance(director, float(stage["time"]))
+
+		_check(
+			hard.get_effective_oxygen_drain_multiplier() > normal.get_effective_oxygen_drain_multiplier()
+			and normal.get_effective_oxygen_drain_multiplier() > easy.get_effective_oxygen_drain_multiplier(),
+			"%s phase preserves oxygen drain ordering (hard > normal > easy)" % stage["name"]
+		)
+		_check(
+			easy.get_effective_oxygen_refill_multiplier() > normal.get_effective_oxygen_refill_multiplier()
+			and normal.get_effective_oxygen_refill_multiplier() > hard.get_effective_oxygen_refill_multiplier(),
+			"%s phase preserves oxygen refill ordering (easy > normal > hard)" % stage["name"]
+		)
+		_check(
+			easy.get_effective_request_interval_multiplier() > normal.get_effective_request_interval_multiplier()
+			and normal.get_effective_request_interval_multiplier() > hard.get_effective_request_interval_multiplier(),
+			"%s phase preserves request frequency ordering (hard > normal > easy)" % stage["name"]
+		)
+		_check(
+			easy.get_effective_recovery_multiplier() > normal.get_effective_recovery_multiplier()
+			and normal.get_effective_recovery_multiplier() > hard.get_effective_recovery_multiplier(),
+			"%s phase preserves recovery ordering (easy > normal > hard)" % stage["name"]
+		)
+		_check(
+			hard.get_effective_eye_dryness_accumulation_multiplier()
+			> normal.get_effective_eye_dryness_accumulation_multiplier()
+			and normal.get_effective_eye_dryness_accumulation_multiplier()
+			> easy.get_effective_eye_dryness_accumulation_multiplier(),
+			"%s phase preserves eye dryness accumulation ordering (hard > normal > easy)" % stage["name"]
+		)
+		_check(
+			easy.get_effective_eye_dryness_recovery_multiplier()
+			> normal.get_effective_eye_dryness_recovery_multiplier()
+			and normal.get_effective_eye_dryness_recovery_multiplier()
+			> hard.get_effective_eye_dryness_recovery_multiplier(),
+			"%s phase preserves eye dryness recovery ordering (easy > normal > hard)" % stage["name"]
+		)
+		_check(
+			hard.get_effective_hp_damage_multiplier() > normal.get_effective_hp_damage_multiplier()
+			and normal.get_effective_hp_damage_multiplier() > easy.get_effective_hp_damage_multiplier(),
+			"%s phase preserves HP damage ordering (hard > normal > easy)" % stage["name"]
+		)
+		easy.free()
+		normal.free()
+		hard.free()
+
+	# Adversarial check: max-escalated Easy vs struggling/relieved Hard at mid-game (150s)
+	var good_easy := _make_director("easy")
+	var struggling_hard := _make_director("hard")
+	for director in [good_easy, struggling_hard]:
+		director.adjustment_cooldown_seconds = 1.0
+		director.difficulty_change_rate_per_second = 100.0
+	_advance(good_easy, 150.0)
+	_advance(struggling_hard, 150.0)
+	good_easy.update_vitals(1.0, 1.0)
+	struggling_hard.update_vitals(0.2, 0.1)
+	for _cycle in range(8):
+		for _i in range(4):
+			good_easy.record_request_result(true)
+			struggling_hard.record_request_result(false)
+		_advance(good_easy, 1.05)
+		_advance(struggling_hard, 1.05)
+	_check(
+		struggling_hard.get_effective_oxygen_drain_multiplier() > good_easy.get_effective_oxygen_drain_multiplier(),
+		"mid-game relieved hard still drains faster than max-escalated easy"
+	)
+	_check(
+		good_easy.get_effective_oxygen_refill_multiplier() > struggling_hard.get_effective_oxygen_refill_multiplier(),
+		"mid-game max-escalated easy still refills faster than relieved hard"
+	)
+	_check(
+		good_easy.get_effective_request_interval_multiplier() > struggling_hard.get_effective_request_interval_multiplier(),
+		"mid-game max-escalated easy still spaces requests wider than relieved hard"
+	)
+	_check(
+		good_easy.get_effective_recovery_multiplier() > struggling_hard.get_effective_recovery_multiplier(),
+		"mid-game max-escalated easy still has stronger recovery than relieved hard"
+	)
+	_check(
+		struggling_hard.get_effective_eye_dryness_accumulation_multiplier()
+		> good_easy.get_effective_eye_dryness_accumulation_multiplier(),
+		"mid-game relieved hard still dries eyes faster than max-escalated easy"
+	)
+	_check(
+		struggling_hard.get_effective_hp_damage_multiplier()
+		> good_easy.get_effective_hp_damage_multiplier(),
+		"mid-game hard HP damage remains higher than max-escalated easy"
+	)
+	good_easy.free()
+	struggling_hard.free()
+
+	# Late max-pressure Easy vs Early start Hard
+	var late_easy := _make_director("easy")
+	_configure_short_run(late_easy)
+	_advance(late_easy, 20.0)
+	var early_hard := _make_director("hard")
+	_check(
+		early_hard.get_effective_oxygen_drain_multiplier() > late_easy.get_effective_oxygen_drain_multiplier(),
+		"late max easy never overtakes early hard in oxygen drain"
+	)
+	_check(
+		late_easy.get_effective_oxygen_refill_multiplier() > early_hard.get_effective_oxygen_refill_multiplier(),
+		"late max easy still refills faster than early hard"
+	)
+	_check(
+		late_easy.get_effective_request_interval_multiplier() > early_hard.get_effective_request_interval_multiplier(),
+		"late max easy still spaces requests wider than early hard"
+	)
+	_check(
+		late_easy.get_effective_recovery_multiplier() > early_hard.get_effective_recovery_multiplier(),
+		"late max easy still recovers better than early hard"
+	)
+	_check(
+		early_hard.get_effective_eye_dryness_accumulation_multiplier()
+		> late_easy.get_effective_eye_dryness_accumulation_multiplier(),
+		"late max easy never overtakes early hard in eye dryness accumulation"
+	)
+	_check(
+		early_hard.get_effective_hp_damage_multiplier()
+		> late_easy.get_effective_hp_damage_multiplier(),
+		"early hard still deals more HP damage than late max easy"
+	)
+	late_easy.free()
+	early_hard.free()
 
 
 func _test_good_performance() -> void:
@@ -695,6 +1060,10 @@ func _test_parameter_limits() -> void:
 	)
 	_check(director.get_adaptive_level() == 0.0, "adaptive level is normalized against custom limits")
 
+	var hard_max_drain := 1.0 + (director.max_oxygen_drain_multiplier - 1.0) * HARD_ADAPTIVE_SCALE
+	var hard_min_refill := 1.0 - (1.0 - director.min_oxygen_refill_multiplier) * HARD_ADAPTIVE_SCALE
+	var hard_min_interval := 1.0 - (1.0 - director.min_request_interval_multiplier) * HARD_ADAPTIVE_SCALE
+	var hard_max_eye_acc := 1.0 + (director.max_eye_dryness_accumulation_multiplier - 1.0) * HARD_ADAPTIVE_SCALE
 	var all_in_range := true
 	for index in range(60):
 		director.update_vitals(0.05 if index % 3 == 0 else 1.0, 0.0 if index % 5 == 0 else 1.0)
@@ -707,18 +1076,18 @@ func _test_parameter_limits() -> void:
 		)
 		all_in_range = all_in_range and (
 			director.get_effective_oxygen_drain_multiplier()
-			<= HARD_VALUES["oxygen_drain_multiplier"] * director.max_oxygen_drain_multiplier
+			<= HARD_VALUES["oxygen_drain_multiplier"] * hard_max_drain
 		)
 		all_in_range = all_in_range and (
 			director.get_effective_oxygen_refill_multiplier()
-			>= HARD_VALUES["oxygen_refill_multiplier"] * director.min_oxygen_refill_multiplier
+			>= HARD_VALUES["oxygen_refill_multiplier"] * hard_min_refill
 		)
 		all_in_range = all_in_range and (
 			director.get_effective_oxygen_refill_multiplier() <= HARD_VALUES["oxygen_refill_multiplier"] * 1.0
 		)
 		all_in_range = all_in_range and (
 			director.get_effective_request_interval_multiplier()
-			>= HARD_VALUES["request_interval_multiplier"] * director.min_request_interval_multiplier
+			>= HARD_VALUES["request_interval_multiplier"] * hard_min_interval
 		)
 		all_in_range = all_in_range and (
 			director.get_effective_request_interval_multiplier()
@@ -730,6 +1099,22 @@ func _test_parameter_limits() -> void:
 		all_in_range = all_in_range and (
 			director.get_effective_recovery_multiplier()
 			<= HARD_VALUES["recovery_multiplier"] * director.max_recovery_multiplier
+		)
+		all_in_range = all_in_range and (
+			director.get_effective_eye_dryness_accumulation_multiplier()
+			>= HARD_VALUES["eye_dryness_accumulation_multiplier"] * 1.0
+		)
+		all_in_range = all_in_range and (
+			director.get_effective_eye_dryness_accumulation_multiplier()
+			<= HARD_VALUES["eye_dryness_accumulation_multiplier"] * hard_max_eye_acc
+		)
+		all_in_range = all_in_range and is_equal_approx(
+			director.get_effective_eye_dryness_recovery_multiplier(),
+			HARD_VALUES["eye_dryness_recovery_multiplier"]
+		)
+		all_in_range = all_in_range and is_equal_approx(
+			director.get_effective_hp_damage_multiplier(),
+			HARD_VALUES["hp_damage_multiplier"]
 		)
 		all_in_range = all_in_range and director.get_performance_score() >= 0.0
 		all_in_range = all_in_range and director.get_performance_score() <= 1.0
@@ -840,12 +1225,33 @@ func _test_base_immutability() -> void:
 	_advance(director, 30.0)
 	_check(director.get_base_difficulty() == "easy", "adaptive progression leaves the base id unchanged")
 	_check(
-		is_equal_approx(float(director.get_base_preset().get("oxygen_drain_multiplier", -1.0)), 0.85),
+		is_equal_approx(
+			float(director.get_base_preset().get("oxygen_drain_multiplier", -1.0)),
+			EASY_VALUES["oxygen_drain_multiplier"]
+		),
 		"adaptive progression leaves the base drain value unchanged"
 	)
 	_check(
-		is_equal_approx(float(preset_before.get("oxygen_drain_multiplier", -1.0)), 0.85),
+		is_equal_approx(
+			float(preset_before.get("oxygen_drain_multiplier", -1.0)),
+			EASY_VALUES["oxygen_drain_multiplier"]
+		),
 		"the base preset snapshot is not mutated"
+	)
+	_check(
+		is_equal_approx(
+			float(director.get_base_preset().get("eye_dryness_accumulation_multiplier", -1.0)),
+			EASY_VALUES["eye_dryness_accumulation_multiplier"]
+		)
+		and is_equal_approx(
+			float(director.get_base_preset().get("eye_dryness_recovery_multiplier", -1.0)),
+			EASY_VALUES["eye_dryness_recovery_multiplier"]
+		)
+		and is_equal_approx(
+			float(director.get_base_preset().get("hp_damage_multiplier", -1.0)),
+			EASY_VALUES["hp_damage_multiplier"]
+		),
+		"adaptive progression leaves the base eye dryness and HP damage values unchanged"
 	)
 
 	var midpoint := director.get_adaptive_level()
@@ -859,6 +1265,18 @@ func _test_base_immutability() -> void:
 		director.get_effective_oxygen_drain_multiplier()
 		> float(director.get_base_preset().get("oxygen_drain_multiplier", 0.0)),
 		"effective drain still includes adaptive pressure after a base change"
+	)
+	_check(
+		director.get_effective_eye_dryness_accumulation_multiplier()
+		> float(director.get_base_preset().get("eye_dryness_accumulation_multiplier", 0.0)),
+		"effective eye dryness accumulation still includes adaptive pressure after a base change"
+	)
+	_check(
+		is_equal_approx(
+			director.get_effective_hp_damage_multiplier(),
+			HARD_VALUES["hp_damage_multiplier"]
+		),
+		"effective HP damage reflects the new base difficulty after a base change"
 	)
 	director.free()
 
@@ -914,8 +1332,20 @@ func _test_scheduler_scaling() -> void:
 	_check(scheduler.get_interval_multiplier() == 0.25, "interval multiplier has a safe lower bound")
 	scheduler.set_interval_multiplier(99.0)
 	_check(scheduler.get_interval_multiplier() == 2.0, "interval multiplier has a safe upper bound")
+	scheduler.set_recovery_multiplier(0.75)
+	_check(
+		is_equal_approx(scheduler.get_recovery_multiplier(), 0.75),
+		"recovery multiplier allows sub-1.0 values for hard difficulty"
+	)
+	scheduler._last_request_failed = true
+	scheduler.set_interval_multiplier(0.5)
+	scheduler._on_idle_entered()
+	_check(
+		is_equal_approx(scheduler.get_time_until_next(), 7.5),
+		"sub-1.0 recovery multiplier reduces post-failure wait on hard"
+	)
 	scheduler.set_recovery_multiplier(0.1)
-	_check(scheduler.get_recovery_multiplier() == 1.0, "recovery multiplier never cuts recovery")
+	_check(scheduler.get_recovery_multiplier() == 0.5, "recovery multiplier has a safe lower bound")
 	scheduler.set_recovery_multiplier(99.0)
 	_check(scheduler.get_recovery_multiplier() == 2.0, "recovery multiplier has a safe upper bound")
 
@@ -955,6 +1385,218 @@ func _test_breathing_refill_scaling() -> void:
 	breathing.free()
 	host.free()
 	viewport.free()
+
+
+func _test_main_gameplay_consumption() -> void:
+	const MAIN_PATH := "res://Scene/main.tscn"
+	var drain_rates := {}
+	var refill_rates := {}
+	var first_delays := {}
+	var late_recoveries := {}
+	var eye_dryness_rates := {}
+	var eye_recovery_multipliers := {}
+	var oxygen_damage_rates := {}
+	var eye_damage_rates := {}
+
+	for difficulty in ["easy", "normal", "hard"]:
+		_game_manager.set_selected_difficulty(difficulty)
+		_game_manager.start_game()
+		var err := change_scene_to_file(MAIN_PATH)
+		_check(err == OK, "main scene loads for %s consumption test" % difficulty)
+		await _wait_frames(3)
+		var main := current_scene
+		if main == null:
+			continue
+
+		var director: DifficultyDirector = main.get_node("DifficultyDirector")
+		var breathing: BreathingSystem = main.get_node("BreathingHUD")
+		var scheduler: RequestScheduler = main.get_node("RequestScheduler")
+		var typing: TypingSystem = main.get_node("TypingSystem")
+		var health: HealthSystem = main.get_node("HealthSystem")
+		var left_eye: EyeMechanic = main.get_node("EyeSplit/LeftEye")
+		var right_eye: EyeMechanic = main.get_node("EyeSplit/RightEye")
+		await _wait_frames(2)
+
+		main.set_process(false)
+		breathing.set_process(false)
+		health.set_process(false)
+		left_eye.set_process(false)
+		right_eye.set_process(false)
+		typing.set_process(false)
+		director.set_process(false)
+		scheduler.set_process(false)
+
+		first_delays[difficulty] = scheduler.get_time_until_next()
+		var expected_first_delay := (
+			scheduler.first_request_delay_seconds * director.get_effective_request_interval_multiplier()
+		)
+		_check(
+			float(first_delays[difficulty]) <= expected_first_delay
+			and absf(float(first_delays[difficulty]) - expected_first_delay) < 0.5,
+			"%s first request delay consumes interval multiplier" % difficulty
+		)
+		_check(
+			is_equal_approx(
+				scheduler.get_interval_multiplier(),
+				director.get_effective_request_interval_multiplier()
+			),
+			"%s scheduler stores effective interval multiplier" % difficulty
+		)
+
+		breathing.oxygen = 50.0
+		breathing._process(1.0)
+		var actual_drain := 50.0 - breathing.oxygen
+		drain_rates[difficulty] = actual_drain
+		_check(
+			is_equal_approx(
+				actual_drain,
+				breathing.drain_per_second * director.get_effective_oxygen_drain_multiplier()
+			),
+			"%s breathing system consumes effective oxygen drain multiplier" % difficulty
+		)
+
+		breathing.oxygen = 50.0
+		breathing._on_hold_started()
+		breathing._process(1.0)
+		var actual_refill := breathing.oxygen - 50.0
+		breathing._on_hold_ended()
+		refill_rates[difficulty] = actual_refill
+		_check(
+			is_equal_approx(
+				actual_refill,
+				breathing.refill_per_second * director.get_effective_oxygen_refill_multiplier()
+			),
+			"%s breathing system consumes effective oxygen refill multiplier" % difficulty
+		)
+
+		left_eye.opening = 1.0
+		left_eye.dryness = 0.0
+		left_eye._process(1.0)
+		var actual_eye_dryness := left_eye.dryness
+		eye_dryness_rates[difficulty] = actual_eye_dryness
+		eye_recovery_multipliers[difficulty] = left_eye.get_recovery_multiplier()
+		_check(
+			is_equal_approx(
+				actual_eye_dryness,
+				EyeMechanic.DRYNESS_RATE * director.get_effective_eye_dryness_accumulation_multiplier()
+			),
+			"%s eye mechanic consumes effective dryness accumulation multiplier once" % difficulty
+		)
+		_check(
+			is_equal_approx(
+				left_eye.get_dryness_multiplier(),
+				director.get_effective_eye_dryness_accumulation_multiplier()
+			)
+			and is_equal_approx(
+				right_eye.get_dryness_multiplier(),
+				director.get_effective_eye_dryness_accumulation_multiplier()
+			),
+			"%s both eyes receive the effective dryness accumulation multiplier" % difficulty
+		)
+		_check(
+			is_equal_approx(
+				left_eye.get_recovery_multiplier(),
+				director.get_effective_eye_dryness_recovery_multiplier()
+			)
+			and is_equal_approx(
+				right_eye.get_recovery_multiplier(),
+				director.get_effective_eye_dryness_recovery_multiplier()
+			),
+			"%s both eyes receive the effective dryness recovery multiplier" % difficulty
+		)
+
+		health.health = health.max_health
+		health.set_oxygen_depleted(true)
+		health.set_eye_dryness(0.0)
+		health._process(1.0)
+		var actual_oxygen_dmg := health.max_health - health.health
+		oxygen_damage_rates[difficulty] = actual_oxygen_dmg
+		_check(
+			is_equal_approx(
+				actual_oxygen_dmg,
+				health.oxygen_depletion_damage_per_second * director.get_effective_hp_damage_multiplier()
+			),
+			"%s health system consumes effective HP damage multiplier for oxygen depletion once" % difficulty
+		)
+
+		health.health = health.max_health
+		health.set_oxygen_depleted(false)
+		health.set_eye_dryness(health.eye_critical_threshold)
+		health._process(1.0)
+		var actual_eye_dmg := health.max_health - health.health
+		eye_damage_rates[difficulty] = actual_eye_dmg
+		_check(
+			is_equal_approx(
+				actual_eye_dmg,
+				health.eye_critical_damage_per_second * director.get_effective_hp_damage_multiplier()
+			),
+			"%s health system consumes effective HP damage multiplier for critical eye dryness once" % difficulty
+		)
+
+		director.early_game_duration = 0.0
+		director.mid_game_duration = 0.0
+		director.late_game_ramp_duration = 0.1
+		director.difficulty_change_rate_per_second = 100.0
+		director.start()
+		director.set_process(false)
+		director._process(0.2)
+		late_recoveries[difficulty] = scheduler.get_recovery_multiplier()
+		_check(
+			is_equal_approx(
+				scheduler.get_recovery_multiplier(),
+				director.get_effective_recovery_multiplier()
+			),
+			"%s scheduler consumes late-game effective recovery multiplier" % difficulty
+		)
+
+		main.queue_free()
+		current_scene = null
+		_save_manager.end_run_session()
+		await _wait_frames(1)
+
+	_remove_tree(ProjectSettings.globalize_path(_save_manager.storage_root))
+
+	_check(
+		float(drain_rates["hard"]) > float(drain_rates["normal"])
+		and float(drain_rates["normal"]) > float(drain_rates["easy"]),
+		"in-scene oxygen drain rate follows hard > normal > easy"
+	)
+	_check(
+		float(refill_rates["easy"]) > float(refill_rates["normal"])
+		and float(refill_rates["normal"]) > float(refill_rates["hard"]),
+		"in-scene oxygen refill rate follows easy > normal > hard"
+	)
+	_check(
+		float(first_delays["easy"]) > float(first_delays["normal"])
+		and float(first_delays["normal"]) > float(first_delays["hard"]),
+		"in-scene request pacing follows hard > normal > easy frequency"
+	)
+	_check(
+		float(late_recoveries["easy"]) > float(late_recoveries["normal"])
+		and float(late_recoveries["normal"]) > float(late_recoveries["hard"])
+		and float(late_recoveries["hard"]) < 1.0,
+		"in-scene late recovery follows easy > normal > hard with hard below 1.0"
+	)
+	_check(
+		float(eye_dryness_rates["hard"]) > float(eye_dryness_rates["normal"])
+		and float(eye_dryness_rates["normal"]) > float(eye_dryness_rates["easy"]),
+		"in-scene eye dryness accumulation follows hard > normal > easy"
+	)
+	_check(
+		float(eye_recovery_multipliers["easy"]) > float(eye_recovery_multipliers["normal"])
+		and float(eye_recovery_multipliers["normal"]) > float(eye_recovery_multipliers["hard"]),
+		"in-scene eye recovery multiplier follows easy > normal > hard"
+	)
+	_check(
+		float(oxygen_damage_rates["hard"]) > float(oxygen_damage_rates["normal"])
+		and float(oxygen_damage_rates["normal"]) > float(oxygen_damage_rates["easy"]),
+		"in-scene oxygen depletion HP damage follows hard > normal > easy"
+	)
+	_check(
+		float(eye_damage_rates["hard"]) > float(eye_damage_rates["normal"])
+		and float(eye_damage_rates["normal"]) > float(eye_damage_rates["easy"]),
+		"in-scene critical eye HP damage follows hard > normal > easy"
+	)
 
 
 func _test_difficulty_selection_ui() -> void:
@@ -1010,6 +1652,7 @@ func _test_difficulty_selection_ui() -> void:
 	_game_manager.selected_difficulty = previous_selection
 
 	const MENU_PATH := "res://Scene/main_menu.tscn"
+	const DIFFICULTY_PATH := "res://Scene/difficulty_select.tscn"
 	_check(ResourceLoader.exists(MENU_PATH), "main menu scene exists")
 	if not ResourceLoader.exists(MENU_PATH):
 		return
@@ -1017,16 +1660,21 @@ func _test_difficulty_selection_ui() -> void:
 	root.add_child(menu)
 	await _wait_frames(1)
 	_check(
-		str(menu.get("difficulty_scene")) == UI_PATH,
-		"main menu Play routes to difficulty selection"
+		str(menu.get("difficulty_select_scene")) == DIFFICULTY_PATH,
+		"main menu New Game routes to difficulty selection"
 	)
+	_check(menu.find_child("New_Game_Button", true, false) != null, "main menu has a New Game button")
+	_check(menu.find_child("Continue_Button", true, false) != null, "main menu has a Continue button")
+	_check(menu.find_child("Option_Button", true, false) != null, "main menu has an Options button")
+	_check(menu.find_child("Quit_Button", true, false) != null, "main menu has a Quit button")
+	_check(menu.find_child("Load_Button", true, false) == null, "main menu no longer has a Load button")
+	_check(menu.find_child("Play_Button", true, false) == null, "main menu no longer has a Play button")
 	menu.queue_free()
 	await _wait_frames(1)
 
 
 func _test_end_to_end_flow() -> void:
 	const MENU_PATH := "res://Scene/main_menu.tscn"
-	const MAIN_PATH := "res://Scene/main.tscn"
 	_game_manager.set_selected_difficulty("normal")
 	_game_manager.start_game()
 
@@ -1038,16 +1686,18 @@ func _test_end_to_end_flow() -> void:
 	if menu == null:
 		return
 
-	var play_button := menu.find_child("Play_Button", true, false) as TextureButton
-	_check(play_button != null, "main menu has a play button")
-	if play_button == null:
+	var continue_button := menu.find_child("Continue_Button", true, false) as TextureButton
+	_check(continue_button != null and continue_button.disabled, "Continue is disabled before any save exists")
+	var new_game_button := menu.find_child("New_Game_Button", true, false) as TextureButton
+	_check(new_game_button != null, "main menu has a New Game button")
+	if new_game_button == null:
 		return
-	play_button.pressed.emit()
+	new_game_button.pressed.emit()
 	await _wait_frames(3)
 	var selection := current_scene
 	_check(
 		selection != null and selection.name == "DifficultySelect",
-		"Play opens difficulty selection instead of gameplay"
+		"New Game without an existing save opens difficulty selection directly"
 	)
 	if selection == null:
 		return
@@ -1076,6 +1726,31 @@ func _test_end_to_end_flow() -> void:
 			_game_manager.selected_difficulty == "hard",
 			"the session stores the confirmed difficulty"
 		)
+		var campaign_summary: Dictionary = _save_manager.get_campaign_summary()
+		_check(str(campaign_summary["status"]) == "occupied", "New Game creates the campaign save")
+		_check(str(campaign_summary["difficulty_name"]) == "HARD", "the campaign save keeps the chosen difficulty")
+		_check(bool(campaign_summary["has_active_run"]), "the new campaign save contains an active run")
 		main.queue_free()
 		current_scene = null
+		_save_manager.end_run_session()
 		await _wait_frames(1)
+
+	_remove_tree(ProjectSettings.globalize_path(_save_manager.storage_root))
+
+
+func _remove_tree(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if entry != "." and entry != "..":
+			var child := path.path_join(entry)
+			if dir.current_is_dir():
+				_remove_tree(child)
+			else:
+				DirAccess.remove_absolute(child)
+		entry = dir.get_next()
+	dir.list_dir_end()
+	DirAccess.remove_absolute(path)

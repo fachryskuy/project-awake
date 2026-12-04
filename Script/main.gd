@@ -3,6 +3,8 @@ extends Control
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
+const AUTOSAVE_INTERVAL_SECONDS := 60.0
+const MENU_SCENE := "res://Scene/main_menu.tscn"
 const EATING_SCREEN_SCENE := preload("res://eating_system/eating_screen.tscn")
 
 @export_group("Typing Integration")
@@ -25,6 +27,7 @@ var _score := 0
 var _score_time_accumulator := 0.0
 var _typing_drain_active := false
 var _eating_screen: Control
+var _autosave_timer := 0.0
 
 
 func _ready() -> void:
@@ -33,17 +36,38 @@ func _ready() -> void:
 	_background_origin = _background.position
 	_connect_signals()
 	_update_score()
+
+	var start_context := SaveManager.consume_start_context()
+	var saved_data: Dictionary = start_context.get("data", {})
+	var resume := str(start_context.get("mode", "")) == "resume"
+	var difficulty_id := GameManager.selected_difficulty
+	if not saved_data.is_empty():
+		var campaign: Dictionary = saved_data.get("campaign", {})
+		difficulty_id = str(campaign.get("base_difficulty", difficulty_id))
+	GameManager.set_selected_difficulty(difficulty_id)
+
 	GameManager.start_game()
-	_difficulty.set_base_difficulty(GameManager.selected_difficulty)
+	_difficulty.set_base_difficulty(difficulty_id)
 	_health.start()
-	_scheduler.start()
 	_difficulty.start()
 	_apply_difficulty()
+	_scheduler.start()
+	if resume:
+		_restore_run(saved_data)
+	else:
+		_reset_input_state()
+	_apply_difficulty()
+	_update_score()
+
+	SaveManager.begin_run_session()
+	autosave_now()
 
 
 func _exit_tree() -> void:
 	if GameManager.state_changed.is_connected(_on_game_state_changed):
 		GameManager.state_changed.disconnect(_on_game_state_changed)
+	if SaveManager.is_run_session_active() and GameManager.is_playing():
+		autosave_now()
 
 
 func _connect_signals() -> void:
@@ -68,6 +92,12 @@ func _connect_signals() -> void:
 func _process(delta: float) -> void:
 	if _eating_screen != null or not GameManager.is_playing():
 		return
+
+	if SaveManager.is_run_session_active():
+		_autosave_timer += delta
+		if _autosave_timer >= AUTOSAVE_INTERVAL_SECONDS:
+			_autosave_timer = 0.0
+			autosave_now()
 
 	_health.set_oxygen_depleted(_breathing.oxygen <= 0.0)
 	_health.set_eye_dryness(maxf(_left_eye.get_dryness_ratio(), _right_eye.get_dryness_ratio()))
@@ -120,6 +150,8 @@ func _on_eating_screen_returned() -> void:
 	_eating_screen.queue_free()
 	_eating_screen = null
 	_resume_gameplay()
+	if GameManager.is_playing():
+		autosave_now()
 
 
 func _suspend_gameplay() -> void:
@@ -159,16 +191,20 @@ func _on_typing_idle() -> void:
 	_typing_drain_active = false
 	_difficulty.set_challenge_active(false)
 	_apply_difficulty()
+	if GameManager.is_playing():
+		autosave_now()
 
 
 func _on_food_request_succeeded(_index: int) -> void:
 	_difficulty.record_request_result(true)
+	SaveManager.record_request_outcome(true)
 	_score += FOOD_REQUEST_SCORE
 	_update_score()
 
 
 func _on_food_request_failed(_index: int, _reason: String) -> void:
 	_difficulty.record_request_result(false)
+	SaveManager.record_request_outcome(false)
 
 
 func _on_difficulty_changed(_score: float, _phase: int) -> void:
@@ -185,6 +221,13 @@ func _apply_difficulty() -> void:
 	_breathing.set_refill_multiplier(_difficulty.get_effective_oxygen_refill_multiplier())
 	_scheduler.set_interval_multiplier(_difficulty.get_effective_request_interval_multiplier())
 	_scheduler.set_recovery_multiplier(_difficulty.get_effective_recovery_multiplier())
+	var eye_dryness_multiplier := _difficulty.get_effective_eye_dryness_accumulation_multiplier()
+	var eye_recovery_multiplier := _difficulty.get_effective_eye_dryness_recovery_multiplier()
+	_left_eye.set_dryness_multiplier(eye_dryness_multiplier)
+	_left_eye.set_recovery_multiplier(eye_recovery_multiplier)
+	_right_eye.set_dryness_multiplier(eye_dryness_multiplier)
+	_right_eye.set_recovery_multiplier(eye_recovery_multiplier)
+	_health.set_damage_multiplier(_difficulty.get_effective_hp_damage_multiplier())
 
 
 func _update_score() -> void:
@@ -192,12 +235,79 @@ func _update_score() -> void:
 	_game_over_score.text = "Score: %d" % _score
 
 
+func _restore_run(data: Dictionary) -> void:
+	var run: Dictionary = data.get("run", {})
+	if run.is_empty():
+		return
+	var gameplay: Dictionary = run.get("gameplay_state", {})
+
+	_difficulty.restore_save_state(run.get("adaptive_difficulty_state", {}))
+	_health.restore_save_state(
+		gameplay.get("health", {"health": run.get("hp", _health.starting_health)})
+	)
+	_breathing.restore_save_state(
+		gameplay.get("breathing", {"oxygen": run.get("oxygen", _breathing.starting_oxygen)})
+	)
+
+	var eyes: Array = gameplay.get("eyes", [])
+	if eyes.size() > 0:
+		_left_eye.restore_save_state(eyes[0])
+	if eyes.size() > 1:
+		_right_eye.restore_save_state(eyes[1])
+
+	_score = maxi(int(run.get("score", 0)), 0)
+	_score_time_accumulator = maxf(
+		float(gameplay.get("score_time_accumulator", 0.0)), 0.0
+	)
+	_typing_drain_active = bool(gameplay.get("typing_drain_active", false))
+	_typing.restore_save_state(gameplay.get("typing", {}))
+	_scheduler.restore_save_state(gameplay.get("scheduler", {}))
+	_difficulty.set_challenge_active(_typing_drain_active)
+
+
+func _reset_input_state() -> void:
+	_breathing.restore_save_state({"oxygen": _breathing.oxygen})
+
+
+func _build_run_snapshot() -> Dictionary:
+	return {
+		"status": SaveManager.RUN_ACTIVE,
+		"hp": _health.health,
+		"max_hp": _health.max_health,
+		"oxygen": _breathing.oxygen,
+		"max_oxygen": _breathing.max_oxygen,
+		"score": _score,
+		"survival_time": _difficulty.get_survival_time(),
+		"adaptive_difficulty_state": _difficulty.get_save_state(),
+		"gameplay_state": {
+			"score_time_accumulator": _score_time_accumulator,
+			"typing_drain_active": _typing_drain_active,
+			"health": _health.get_save_state(),
+			"breathing": _breathing.get_save_state(),
+			"eyes": [_left_eye.get_save_state(), _right_eye.get_save_state()],
+			"typing": _typing.get_save_state(),
+			"scheduler": _scheduler.get_save_state(),
+		},
+	}
+
+
+func autosave_now() -> bool:
+	if not SaveManager.is_run_session_active():
+		return false
+	return SaveManager.save_run(_build_run_snapshot())
+
+
 func _on_game_state_changed(new_state: int, _previous_state: int) -> void:
 	match new_state:
 		GameManager.State.PLAYING:
 			_game_over.visible = false
 			_breathing.visible = true
+		GameManager.State.PAUSED:
+			autosave_now()
 		GameManager.State.GAME_OVER:
+			var snapshot := _build_run_snapshot()
+			snapshot["status"] = SaveManager.RUN_GAME_OVER
+			SaveManager.finish_run(snapshot)
 			_stop_gameplay()
 			_update_score()
 			_game_over.visible = true
@@ -216,6 +326,11 @@ func _stop_gameplay() -> void:
 	_health.stop()
 	_breathing.set_drain_multiplier(1.0)
 	_breathing.set_refill_multiplier(1.0)
+	_left_eye.set_dryness_multiplier(1.0)
+	_left_eye.set_recovery_multiplier(1.0)
+	_right_eye.set_dryness_multiplier(1.0)
+	_right_eye.set_recovery_multiplier(1.0)
+	_health.set_damage_multiplier(1.0)
 
 
 func _on_health_changed(current: float, maximum: float) -> void:
@@ -227,6 +342,7 @@ func _on_health_depleted() -> void:
 
 
 func _on_retry_pressed() -> void:
+	SaveManager.prepare_retry()
 	GameManager.restart_game()
 	get_tree().reload_current_scene()
 
@@ -236,5 +352,8 @@ func _on_menu_pressed() -> void:
 
 
 func _return_to_menu() -> void:
+	if SaveManager.is_run_session_active() and GameManager.is_playing():
+		autosave_now()
+	SaveManager.end_run_session()
 	GameManager.return_to_menu()
-	get_tree().change_scene_to_file("res://Scene/main_menu.tscn")
+	get_tree().change_scene_to_file(MENU_SCENE)

@@ -100,6 +100,28 @@ func set_refill_multiplier(multiplier: float) -> void:
 	refill_multiplier = maxf(multiplier, 0.0)
 
 
+func get_save_state() -> Dictionary:
+	return {
+		"oxygen": oxygen,
+		"drain_multiplier": drain_multiplier,
+		"refill_multiplier": refill_multiplier,
+	}
+
+
+func restore_save_state(state: Dictionary) -> void:
+	oxygen = clampf(float(state.get("oxygen", starting_oxygen)), 0.0, max_oxygen)
+	drain_multiplier = maxf(float(state.get("drain_multiplier", 1.0)), 0.0)
+	refill_multiplier = maxf(float(state.get("refill_multiplier", 1.0)), 0.0)
+	_holding = false
+	_pointer_locked = false
+	_keyboard_locked = Input.is_physical_key_pressed(breath_key)
+	_empty_announced = oxygen <= 0.0
+	_sync_requires_release()
+	_hold_button.set_pressed_no_signal(false)
+	_update_oxygen_ui()
+	oxygen_changed.emit(oxygen)
+
+
 func set_health_display(current: float, maximum: float) -> void:
 	if _hp_bar == null:
 		return

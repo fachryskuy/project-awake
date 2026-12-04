@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d32yccq8xtm7n"
-path="res://.godot/imported/Background.png-d346e9ce37c7294bb8a0c89de5d380cd.ctex"
+uid="uid://cls1g6w3y52qm"
+path="res://.godot/imported/Play_Button_Pressed.png-f8a07ca8e0934ec91109044cfba6d574.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Background.png"
-dest_files=["res://.godot/imported/Background.png-d346e9ce37c7294bb8a0c89de5d380cd.ctex"]
+source_file="res://assets/ui/Play_Button_Pressed.png"
+dest_files=["res://.godot/imported/Play_Button_Pressed.png-f8a07ca8e0934ec91109044cfba6d574.ctex"]
 
 [params]
 

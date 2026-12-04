@@ -41,6 +41,9 @@ func _run_tests() -> void:
 	print("== Main scene integration ==")
 	await _test_main_integration()
 
+	print("== Eating ==")
+	await _test_eating()
+
 	print("RESULT: %d checks, %d failures" % [_checks, _failures.size()])
 	if _failures.is_empty():
 		print("ALL CHECKS PASSED")
@@ -838,3 +841,149 @@ func _test_main_integration() -> void:
 	_check(main.find_children("*", "DifficultyDirector", true, false).is_empty(), "menu leaves no difficulty director")
 	_check(main.find_children("*", "RequestScheduler", true, false).is_empty(), "menu leaves no scheduler")
 	_check(not paused, "menu leaves the tree unpaused")
+
+
+func _test_eating() -> void:
+	_game_manager.start_game()
+	var change_error := change_scene_to_file(MAIN_SCENE)
+	_check(change_error == OK, "eating test reloads the main scene")
+	await _wait_frames(3)
+	var main := current_scene
+	_check(main != null and main.name == "MAIN", "eating test main scene loads")
+	if main == null:
+		return
+
+	main.set_process(false)
+	_check(main.get_node_or_null("EatButton") is Button, "main scene has an eat button")
+
+	main._open_eating_screen()
+	await _wait_frames(2)
+	var screen := main.get_node_or_null("EatingScreen")
+	_check(screen != null, "eating screen opens")
+	_check(screen != null and screen.get_node_or_null("EatingWorld") != null, "eating world loads")
+	var food_nodes := get_nodes_in_group("food")
+	_check(not food_nodes.is_empty(), "eating screen spawns food")
+	_check(not paused, "eating keeps the tree running for physics")
+	_check(_game_manager.is_playing(), "eating keeps the game in PLAYING")
+	_check(not main.get_node("BreathingHUD").is_processing(), "eating suspends breathing")
+	_check(not main.get_node("HealthSystem").is_processing(), "eating suspends health")
+	_check(not main.get_node("DifficultyDirector").is_processing(), "eating suspends difficulty")
+	_check(main.get_node("RequestScheduler").is_paused(), "eating pauses the scheduler")
+
+	if screen != null and not food_nodes.is_empty():
+		var world := screen.get_node("EatingWorld")
+		var jaw := world.get_node("Rahmat/Jaw") as EatingJaw
+		var food := food_nodes[0] as EatingFood
+		var chew_shape := world.get_node("Rahmat/ChewZone/CollisionShape2D") as CollisionShape2D
+		var throat_shape := world.get_node("Rahmat/ThroatArea/CollisionShape2D") as CollisionShape2D
+
+		var fall_start_y := food.global_position.y
+		await _wait_frames(20)
+		_check(food.global_position.y > fall_start_y, "food falls while eating")
+
+		var grab_position := food.global_position
+		var grab := InputEventMouseButton.new()
+		grab.button_index = MOUSE_BUTTON_LEFT
+		grab.pressed = true
+		grab.position = grab_position
+		grab.global_position = grab_position
+		root.push_input(grab)
+		await _wait_frames(1)
+		_check(world._dragging_food == food, "mouse press grabs food")
+		var drop := InputEventMouseButton.new()
+		drop.button_index = MOUSE_BUTTON_LEFT
+		drop.pressed = false
+		drop.position = grab_position
+		drop.global_position = grab_position
+		root.push_input(drop)
+		await _wait_frames(1)
+		_check(world._dragging_food == null, "mouse release drops food")
+
+		var breathing := main.get_node("BreathingHUD") as BreathingSystem
+		var breath_button := breathing.get_node("%BreathingButton") as Button
+		var breath_click := breath_button.get_global_rect().get_center()
+		var leak_press := InputEventMouseButton.new()
+		leak_press.button_index = MOUSE_BUTTON_LEFT
+		leak_press.pressed = true
+		leak_press.position = breath_click
+		leak_press.global_position = breath_click
+		root.push_input(leak_press)
+		await _wait_frames(1)
+		_check(not breathing._holding, "clicks do not reach the gameplay HUD")
+		var leak_release := InputEventMouseButton.new()
+		leak_release.button_index = MOUSE_BUTTON_LEFT
+		leak_release.pressed = false
+		leak_release.position = breath_click
+		leak_release.global_position = breath_click
+		root.push_input(leak_release)
+		await _wait_frames(1)
+
+		var jaw_start_y := jaw.position.y
+		var jaw_grab := jaw.to_global(Vector2(693, 112))
+		var jaw_press := InputEventMouseButton.new()
+		jaw_press.button_index = MOUSE_BUTTON_LEFT
+		jaw_press.pressed = true
+		jaw_press.position = jaw_grab
+		jaw_press.global_position = jaw_grab
+		root.push_input(jaw_press)
+		await _wait_frames(1)
+		_check(world._dragging_jaw, "mouse press grabs the jaw")
+		var jaw_motion := InputEventMouseMotion.new()
+		jaw_motion.position = jaw_grab - Vector2(0, 80)
+		jaw_motion.global_position = jaw_grab - Vector2(0, 80)
+		jaw_motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		root.push_input(jaw_motion)
+		await _wait_frames(5)
+		_check(jaw.position.y < jaw_start_y, "jaw follows the drag upward")
+		var jaw_release := InputEventMouseButton.new()
+		jaw_release.button_index = MOUSE_BUTTON_LEFT
+		jaw_release.pressed = false
+		jaw_release.position = jaw_grab
+		jaw_release.global_position = jaw_grab
+		root.push_input(jaw_release)
+		await _wait_frames(1)
+		_check(not world._dragging_jaw, "mouse release drops the jaw")
+
+		food.start_drag()
+		food.global_position = chew_shape.global_position
+		food.stop_drag()
+		_check(jaw._chew_food_in_mouth(), "jaw chews food in the chew zone")
+		_check(food.hp == 2, "chewing reduces food HP")
+		var crumbs := get_nodes_in_group("crumb")
+		_check(not crumbs.is_empty(), "chewing spawns crumbs")
+		if not crumbs.is_empty():
+			(crumbs[0] as EatingCrumb).global_position = throat_shape.global_position
+			world._process(0.0)
+			var hungry_bar := world.get_node("HungryBar") as ProgressBar
+			_check(hungry_bar.value > 0.0, "swallowing fills the hunger bar")
+
+	var pause_key := InputEventKey.new()
+	pause_key.physical_keycode = KEY_P
+	pause_key.keycode = KEY_P
+	pause_key.pressed = true
+	Input.parse_input_event(pause_key)
+	Input.flush_buffered_events()
+	await _wait_frames(1)
+	_check(not paused and _game_manager.is_playing(), "P cannot pause behind the eating screen")
+	pause_key.pressed = false
+	Input.parse_input_event(pause_key)
+	Input.flush_buffered_events()
+
+	if screen != null:
+		(screen.get_node("ReturnButton") as Button).pressed.emit()
+	else:
+		main._on_eating_screen_returned()
+	await _wait_frames(2)
+	_check(not paused, "closing eating screen keeps the tree running")
+	_check(_game_manager.is_playing(), "closing eating screen keeps PLAYING")
+	_check(main.get_node("BreathingHUD").is_processing(), "closing resumes breathing")
+	_check(not main.get_node("RequestScheduler").is_paused(), "closing resumes the scheduler")
+	_check(main.get_node_or_null("EatingScreen") == null, "eating screen is freed")
+	_check(get_nodes_in_group("food").is_empty(), "eating screen frees its food")
+
+	main._on_menu_pressed()
+	for _index in range(120):
+		await process_frame
+		if current_scene != null and current_scene.name == "MainMenu":
+			break
+	_check(current_scene != null and current_scene.name == "MainMenu", "eating test returns to the menu")

@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://eating_system/eating_world.gd" id="1_world"]
+[ext_resource type="PackedScene" path="res://eating_system/eating_character.tscn" id="2_character"]
+
+[node name="EatingWorld" type="Node2D"]
+process_mode = 3
+script = ExtResource("1_world")
+
+[node name="Rahmat" parent="." instance=ExtResource("2_character")]
+position = Vector2(-9, 6)
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+position = Vector2(152, 178)
+
+[node name="HungryBar" type="ProgressBar" parent="."]
+offset_left = 37.0
+offset_top = 19.0
+offset_right = 260.0
+offset_bottom = 52.0
+max_value = 100.0
+value = 0.0
+show_percentage = true
+

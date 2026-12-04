@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://ro0wijfk08ha"]
 
 [ext_resource type="Script" uid="uid://qdrpavggwnjb" path="res://Script/main.gd" id="1_main"]
-[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://Background.png" id="2_2wwxx"]
+[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://assets/ui/Background.png" id="2_2wwxx"]
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
@@ -55,6 +55,13 @@ script = ExtResource("6_health")
 
 [node name="DifficultyDirector" type="Node" parent="."]
 script = ExtResource("7_difficulty")
+
+[node name="EatButton" type="Button" parent="."]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 136.0
+offset_bottom = 42.0
+text = "EAT [E]"
 
 [node name="ScoreLabel" type="Label" parent="."]
 unique_name_in_owner = true
@@ -135,3 +142,4 @@ text = "Menu"
 
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="EatButton" to="." method="_open_eating_screen"]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci6i3gva1f17r"
-path="res://.godot/imported/Placeholder.jpg-7a1f56a5a3831e381d7851f2ee805907.ctex"
+uid="uid://daiftsomtu851"
+path="res://.godot/imported/Quit_Button_Hover.png-81dcc0dfd1ad8ce8072488c282b9722e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Placeholder.jpg"
-dest_files=["res://.godot/imported/Placeholder.jpg-7a1f56a5a3831e381d7851f2ee805907.ctex"]
+source_file="res://assets/ui/Quit_Button_Hover.png"
+dest_files=["res://.godot/imported/Quit_Button_Hover.png-81dcc0dfd1ad8ce8072488c282b9722e.ctex"]
 
 [params]
 

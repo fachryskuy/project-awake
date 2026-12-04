@@ -3,6 +3,7 @@ extends Control
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
+const EATING_SCREEN_SCENE := preload("res://eating_system/eating_screen.tscn")
 
 @export_group("Typing Integration")
 @export var typing_drain_multiplier: float = 1.5
@@ -23,6 +24,7 @@ var _background_origin: Vector2
 var _score := 0
 var _score_time_accumulator := 0.0
 var _typing_drain_active := false
+var _eating_screen: Control
 
 
 func _ready() -> void:
@@ -63,7 +65,7 @@ func _connect_signals() -> void:
 
 
 func _process(delta: float) -> void:
-	if not GameManager.is_playing():
+	if _eating_screen != null or not GameManager.is_playing():
 		return
 
 	_health.set_oxygen_depleted(_breathing.oxygen <= 0.0)
@@ -88,9 +90,57 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		_return_to_menu()
+	elif event.keycode == KEY_E:
+		get_viewport().set_input_as_handled()
+		_open_eating_screen()
+
+
+func _open_eating_screen() -> void:
+	if _eating_screen != null or not GameManager.is_playing():
+		return
+
+	var screen := EATING_SCREEN_SCENE.instantiate() as Control
+	screen.connect("return_to_game", _on_eating_screen_returned)
+	_eating_screen = screen
+	add_child(screen)
+	# Keep the tree running so eating-world physics (food gravity, jaw) works.
+	_suspend_gameplay()
+
+
+func _on_eating_screen_returned() -> void:
+	if _eating_screen == null:
+		return
+
+	_eating_screen.queue_free()
+	_eating_screen = null
+	_resume_gameplay()
+
+
+func _suspend_gameplay() -> void:
+	_breathing.set_process(false)
+	_health.set_process(false)
+	_difficulty.set_process(false)
+	_left_eye.set_process(false)
+	_right_eye.set_process(false)
+	_scheduler.set_paused(true)
+	if _typing.is_active():
+		_typing.set_process(false)
+
+
+func _resume_gameplay() -> void:
+	_breathing.set_process(true)
+	_health.set_process(true)
+	_difficulty.set_process(true)
+	_left_eye.set_process(true)
+	_right_eye.set_process(true)
+	_scheduler.set_paused(false)
+	if _typing.is_active():
+		_typing.set_process(true)
 
 
 # Future mechanics (typing, eating) scale oxygen drain through this.

@@ -23,6 +23,12 @@ config/icon="res://icon.svg"
 
 GameManager="*res://Script/GameManager.gd"
 
+[layer_names]
+
+2d_physics/layer_1="mouth"
+2d_physics/layer_2="food"
+2d_physics/layer_3="food_crumbs"
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

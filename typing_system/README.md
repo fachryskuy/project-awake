@@ -6,7 +6,7 @@ dokter berlanjut. Tidak ada dialog acak atau scheduler.
 
 ## File
 
-- `typing_system.gd` — UI, input, timer, dan hasil giliran pemain.
+- `typing_system.gd` — UI, input, dan hasil giliran pemain.
 - `TypingSystem.tscn` — scene panel dialog pemain.
 - `typing_test.gd` / `TypingTest.tscn` — scene untuk menguji panel secara mandiri.
 
@@ -30,21 +30,19 @@ Panel pemain berada di belakang layer mata; kotak dialog dokter tetap berada
 di atasnya.
 
 ```gdscript
-start_dialogue(index: int, speaker: String, text: String,
-		time_override: float = 0.0) -> bool
+start_dialogue(index: int, speaker: String, text: String) -> bool
 ```
 
-`time_override` bernilai `0.0` untuk menggunakan timer otomatis berdasarkan
-panjang teks. Hanya huruf lowercase a-z dan spasi yang bisa diketik.
+Giliran pemain tidak memiliki batas waktu. Hanya huruf lowercase a-z dan spasi
+yang bisa diketik.
 
 ## Signal
 
 ```gdscript
 dialogue_started(index: int, text: String)
 dialogue_succeeded(index: int)
-dialogue_failed(index: int, reason: String) # "timeout" / "too_many_mistakes"
+dialogue_failed(index: int, reason: String) # "too_many_mistakes"
 mistake_made(count: int, max_mistakes: int)
-time_changed(time_left: float, time_total: float)
 idle_entered
 ```
 
@@ -52,8 +50,6 @@ idle_entered
 
 | Variable | Default | Efek |
 |---|---:|---|
-| `seconds_per_char` | 0.5 | Waktu per karakter |
-| `buffer_seconds` | 3.0 | Waktu tambahan |
 | `max_mistakes` | 3 | Batas salah ketik |
 | `ui_position` | (256, 96) | Posisi panel |
 | `fade_seconds` | 0.15 | Durasi fade-in |

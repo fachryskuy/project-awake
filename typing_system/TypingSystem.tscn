@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://typing_system/typing_system.gd" id="1_main"]
 
@@ -13,20 +13,6 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
-bg_color = Color(0.027451, 0.0431373, 0.0705882, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
-bg_color = Color(0.203922, 0.827451, 0.6, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
 
 [node name="TypingSystem" type="Control" groups=["typing_system"]]
 layout_mode = 3
@@ -46,7 +32,7 @@ layout_mode = 0
 offset_left = 256.0
 offset_top = 96.0
 offset_right = 896.0
-offset_bottom = 386.0
+offset_bottom = 368.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -75,25 +61,6 @@ mouse_filter = 2
 theme_override_colors/font_color = Color(0.560784, 0.65098, 0.701961, 1)
 theme_override_font_sizes/font_size = 14
 text = "PLAYER DIALOGUE"
-
-[node name="TimeLabel" type="Label" parent="PlayerDialoguePanel/Margin/VBox/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 2
-
-[node name="TimeBar" type="ProgressBar" parent="PlayerDialoguePanel/Margin/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-mouse_filter = 2
-max_value = 1.0
-value = 1.0
-show_percentage = false
-theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
 
 [node name="SentenceLabel" type="RichTextLabel" parent="PlayerDialoguePanel/Margin/VBox"]
 unique_name_in_owner = true

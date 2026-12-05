@@ -5,6 +5,7 @@ extends RigidBody2D
 @export var hp := 3
 @export var crumbs_per_chew := 5
 
+var drag_right_limit := INF
 var _dragging := false
 var _drag_target := Vector2.ZERO
 var _interpolation_mode_before_drag := Node.PHYSICS_INTERPOLATION_MODE_INHERIT
@@ -31,7 +32,7 @@ func start_drag() -> void:
 
 
 func drag_to(world_position: Vector2) -> void:
-	_drag_target = world_position
+	_drag_target = Vector2(minf(world_position.x, drag_right_limit), world_position.y)
 
 
 func stop_drag() -> void:

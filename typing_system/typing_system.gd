@@ -5,7 +5,6 @@ signal dialogue_started(index: int, text: String)
 signal dialogue_succeeded(index: int)
 signal dialogue_failed(index: int, reason: String)
 signal mistake_made(count: int, max_mistakes: int)
-signal time_changed(time_left: float, time_total: float)
 signal idle_entered
 
 enum State { IDLE, TYPING, RESULT }
@@ -13,8 +12,6 @@ enum State { IDLE, TYPING, RESULT }
 const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 
 @export_group("Typing")
-@export var seconds_per_char: float = 0.5
-@export var buffer_seconds: float = 3.0
 @export var max_mistakes: int = 3
 
 @export_group("UI")
@@ -31,17 +28,12 @@ var _index: int = -1
 var _text: String = ""
 var _typed_count: int = 0
 var _mistakes: int = 0
-var _time_total: float = 0.0
-var _time_left: float = 0.0
 var _result_left: float = 0.0
 var _fade_tween: Tween
 var _flash_tween: Tween
-var _fill_style: StyleBoxFlat
 
 @onready var _dialogue_panel: PanelContainer = %PlayerDialoguePanel
 @onready var _title_label: Label = %Title
-@onready var _time_bar: ProgressBar = %TimeBar
-@onready var _time_label: Label = %TimeLabel
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
 @onready var _mistake_label: Label = %MistakeLabel
 @onready var _result_label: Label = %ResultLabel
@@ -54,21 +46,14 @@ func _ready() -> void:
 	_dialogue_panel.modulate.a = 0.0
 	_screen_flash.modulate.a = 0.0
 	_result_label.text = ""
-	_time_label.text = ""
 	_mistake_label.text = ""
 	set_process(false)
-
-	var fill := _time_bar.get_theme_stylebox("fill")
-	if fill is StyleBoxFlat:
-		_fill_style = fill.duplicate()
-		_time_bar.add_theme_stylebox_override("fill", _fill_style)
 
 
 func start_dialogue(
 	index: int,
 	speaker: String,
-	text: String,
-	time_override: float = 0.0
+	text: String
 ) -> bool:
 	if _state != State.IDLE:
 		return false
@@ -80,19 +65,15 @@ func start_dialogue(
 		return false
 
 	_title_label.text = speaker
-	return _begin_dialogue(index, text, time_override)
+	return _begin_dialogue(index, text)
 
 
-func _begin_dialogue(index: int, text: String, time_override: float) -> bool:
+func _begin_dialogue(index: int, text: String) -> bool:
 	_kill_fade()
 	_index = index
 	_text = text
 	_typed_count = 0
 	_mistakes = 0
-	var computed_time := text.length() * maxf(seconds_per_char, 0.0) + maxf(buffer_seconds, 0.0)
-	_time_total = time_override if time_override > 0.0 else computed_time
-	_time_total = maxf(_time_total, 0.1)
-	_time_left = _time_total
 	_result_left = 0.0
 	_state = State.TYPING
 	_sentence_label.horizontal_alignment = (
@@ -104,7 +85,6 @@ func _begin_dialogue(index: int, text: String, time_override: float) -> bool:
 	_dialogue_panel.modulate.a = 0.0
 	_result_label.text = ""
 	_update_ui()
-	_emit_time()
 	set_process(true)
 	_fade_in()
 
@@ -132,14 +112,6 @@ func get_state_name() -> String:
 			return "idle"
 
 
-func get_time_left() -> float:
-	return _time_left
-
-
-func get_time_total() -> float:
-	return _time_total
-
-
 func get_mistakes() -> int:
 	return _mistakes
 
@@ -149,13 +121,7 @@ func get_typed_count() -> int:
 
 
 func _process(delta: float) -> void:
-	if _state == State.TYPING:
-		_time_left = maxf(_time_left - delta, 0.0)
-		_update_time_ui()
-		_emit_time()
-		if _time_left <= 0.0:
-			_finish(false, "timeout")
-	elif _state == State.RESULT:
+	if _state == State.RESULT:
 		_result_left -= delta
 		if _result_left <= 0.0:
 			_hide_and_idle()
@@ -207,7 +173,6 @@ func _finish(success: bool, reason: String) -> void:
 
 	_state = State.RESULT
 	_result_left = maxf(result_display_seconds, 0.0)
-	_update_time_ui()
 
 	if success:
 		_result_label.text = "DIALOGUE SENT!"
@@ -228,8 +193,6 @@ func _reason_text(reason: String) -> String:
 	match reason:
 		"too_many_mistakes":
 			return "TOO MANY MISTAKES"
-		"timeout":
-			return "TIME OUT"
 		_:
 			return reason.to_upper()
 
@@ -249,21 +212,6 @@ func _hide_and_idle() -> void:
 func _update_ui() -> void:
 	_sentence_label.text = _build_sentence_bbcode()
 	_mistake_label.text = _build_mistake_text()
-	_update_time_ui()
-
-
-func _update_time_ui() -> void:
-	_time_label.text = "%.1fs" % _time_left
-	var ratio := _time_left / maxf(_time_total, 0.001)
-	_time_bar.value = clampf(ratio, 0.0, 1.0)
-	if _fill_style == null:
-		return
-	if ratio > 0.5:
-		_fill_style.bg_color = Color("#34d399")
-	elif ratio > 0.25:
-		_fill_style.bg_color = Color("#fbbf24")
-	else:
-		_fill_style.bg_color = Color("#f87171")
 
 
 func _build_sentence_bbcode() -> String:
@@ -297,10 +245,6 @@ func _build_mistake_text() -> String:
 	for i in range(maxi(max_mistakes, 0)):
 		marks += "✕" if i < _mistakes else "○"
 	return "Mistakes %d/%d  %s" % [_mistakes, max_mistakes, marks]
-
-
-func _emit_time() -> void:
-	time_changed.emit(_time_left, _time_total)
 
 
 func _fade_in() -> void:

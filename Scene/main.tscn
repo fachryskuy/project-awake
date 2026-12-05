@@ -1,15 +1,16 @@
 [gd_scene format=3 uid="uid://ro0wijfk08ha"]
 
 [ext_resource type="Script" uid="uid://2b1yc36jbjhp" path="res://Script/main.gd" id="1_main"]
-[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://assets/backgrounds/Background.png" id="2_2wwxx"]
+[ext_resource type="Texture2D" uid="uid://d32yccq8xtm7n" path="res://assets/ui/Background.png" id="2_2wwxx"]
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
 [ext_resource type="Texture2D" uid="uid://52dljokl257e" path="res://assets/ui/TextBox_Awake (1).png" id="6_dialogue_texture"]
 [ext_resource type="FontFile" uid="uid://djydrdbyj3svk" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="8_c2iwn"]
 [ext_resource type="FontFile" uid="uid://drga7ie768jr7" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="9_3pt4j"]
-[ext_resource type="Script" path="res://Script/dialogue_reader.gd" id="10_dialogue_reader"]
+[ext_resource type="Script" uid="uid://comdn538gscd1" path="res://Script/dialogue_reader.gd" id="10_dialogue_reader"]
 [ext_resource type="Script" uid="uid://be6jpfps8a0fs" path="res://Script/DifficultyDirector.gd" id="11_difficulty"]
+[ext_resource type="AudioStream" uid="uid://djrrmfudt8wsk" path="res://assets/audio/music/Ingame Music.mp3" id="12_ingame_music"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_ow1sv"]
 font = ExtResource("8_c2iwn")
@@ -31,6 +32,10 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
+[node name="InGameMusic" type="AudioStreamPlayer" parent="." unique_id=706434290]
+stream = ExtResource("12_ingame_music")
+volume_db = -20.0
+
 [node name="ColorRect" type="ColorRect" parent="." unique_id=1794775319]
 z_index = -2
 layout_mode = 1
@@ -51,8 +56,8 @@ scale = Vector2(1.1, 1.1)
 texture = ExtResource("2_2wwxx")
 
 [node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
-layout_mode = 1
 z_index = -1
+layout_mode = 1
 
 [node name="EyeSplit" type="HBoxContainer" parent="." unique_id=301077454]
 layout_mode = 1
@@ -103,7 +108,7 @@ offset_right = 136.0
 offset_bottom = 42.0
 text = "EAT"
 
-[node name="DifficultyDirector" type="Node" parent="."]
+[node name="DifficultyDirector" type="Node" parent="." unique_id=1605447001]
 script = ExtResource("11_difficulty")
 
 [node name="GameOverOverlay" type="Control" parent="." unique_id=1479979309]

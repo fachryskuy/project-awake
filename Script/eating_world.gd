@@ -6,6 +6,7 @@ const RESPAWN_DELAY_SECONDS := 1.0
 @onready var _spawn_point: Marker2D = $SpawnPoint
 @onready var _throat_area: Area2D = $Rahmat/ThroatArea
 @onready var _jaw: EatingJaw = $Rahmat/Jaw
+@onready var _eating_wall: CollisionShape2D = $Rahmat/EatingAreaWall/CollisionShape2D
 
 var _is_exiting := false
 var _dragging_food: EatingFood
@@ -105,10 +106,20 @@ func _spawn_food() -> void:
 
 	var food_scene: PackedScene = preload("res://Scene/eating_food.tscn")
 	var food := food_scene.instantiate() as Node2D
+	var food_body := food.get_node("RigidBody2D") as EatingFood
+	food_body.drag_right_limit = _get_food_drag_right_limit(food_body)
 	food.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(food)
 	food.global_position = _spawn_point.global_position
 	food.tree_exited.connect(_on_food_gone)
+
+
+func _get_food_drag_right_limit(food: EatingFood) -> float:
+	var wall_shape := _eating_wall.shape as RectangleShape2D
+	var food_collision := food.get_node("CollisionShape2D") as CollisionShape2D
+	var food_shape := food_collision.shape as RectangleShape2D
+	var wall_left := _eating_wall.global_position.x - wall_shape.size.x * 0.5
+	return wall_left - food_shape.size.x * 0.5
 
 
 func _create_world_boundaries() -> void:

@@ -1,6 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3 uid="uid://cmkvdoid4ce20"]
 
-[ext_resource type="Script" path="res://Script/eating_jaw.gd" id="1_jaw"]
+[ext_resource type="Script" uid="uid://ky8tacskgksm" path="res://Script/eating_jaw.gd" id="1_jaw"]
+[ext_resource type="Texture2D" uid="uid://sq04gipkk7c0" path="res://assets/character/Unmovable Mouth.png" id="2_unmovable_mouth"]
+[ext_resource type="Texture2D" uid="uid://db3jl3gfykkei" path="res://assets/character/Movable Mouth.png" id="3_movable_mouth"]
+[ext_resource type="Shader" uid="uid://d32qu83c74iit" path="res://assets/character/movable_mouth_background.gdshader" id="4_movable_mouth_shader"]
 
 [sub_resource type="RectangleShape2D" id="Shape_top"]
 size = Vector2(665.0625, 38)
@@ -8,8 +11,14 @@ size = Vector2(665.0625, 38)
 [sub_resource type="RectangleShape2D" id="Shape_side"]
 size = Vector2(28.9375, 611.7969)
 
+[sub_resource type="ShaderMaterial" id="Material_movable_mouth"]
+shader = ExtResource("4_movable_mouth_shader")
+shader_parameter/background_key = Color(0.035294, 0.039216, 0.078431, 1)
+shader_parameter/key_tolerance = 0.025
+shader_parameter/edge_softness = 0.02
+
 [sub_resource type="RectangleShape2D" id="Shape_jaw"]
-size = Vector2(413.8, 36.04532)
+size = Vector2(437.1311, 191.37097)
 
 [sub_resource type="RectangleShape2D" id="Shape_chew"]
 size = Vector2(606, 412)
@@ -17,65 +26,71 @@ size = Vector2(606, 412)
 [sub_resource type="RectangleShape2D" id="Shape_throat"]
 size = Vector2(220.6875, 288.4375)
 
-[node name="Rahmat" type="Node2D"]
+[sub_resource type="RectangleShape2D" id="Shape_eating_wall"]
+size = Vector2(195.65625, 800)
 
-[node name="MouthInterior" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(500, 64, 1106, 64, 1106, 476, 900, 476, 900, 130, 500, 130)
-color = Color(0.0784314, 0.027451, 0.0431373, 1)
+[node name="Rahmat" type="Node2D" unique_id=595684961]
 
-[node name="TopMouth" type="StaticBody2D" parent="."]
+[node name="UnmovableMouthSprite" type="Sprite2D" parent="." unique_id=970649203]
+z_index = 1
+texture = ExtResource("2_unmovable_mouth")
+centered = false
+
+[node name="TopMouth" type="StaticBody2D" parent="." unique_id=1898149907]
 collision_mask = 0
 
-[node name="TopLip" type="Polygon2D" parent="TopMouth"]
-polygon = PackedVector2Array(482, 26, 1147, 26, 1147, 64, 482, 64)
-color = Color(0.619608, 0.254902, 0.345098, 1)
-
-[node name="TopCollision" type="CollisionShape2D" parent="TopMouth"]
+[node name="TopCollision" type="CollisionShape2D" parent="TopMouth" unique_id=1731401915]
 position = Vector2(814.53125, 45)
 shape = SubResource("Shape_top")
 
-[node name="SideLip" type="Polygon2D" parent="TopMouth"]
-polygon = PackedVector2Array(1106, 34, 1135, 34, 1135, 646, 1106, 646)
-color = Color(0.619608, 0.254902, 0.345098, 1)
-
-[node name="SideCollision" type="CollisionShape2D" parent="TopMouth"]
+[node name="SideCollision" type="CollisionShape2D" parent="TopMouth" unique_id=944435830]
 position = Vector2(1120.5313, 340.10156)
 shape = SubResource("Shape_side")
 
-[node name="Jaw" type="AnimatableBody2D" parent="." node_paths=PackedStringArray("chew_zone")]
-position = Vector2(0, 100)
+[node name="Jaw" type="AnimatableBody2D" parent="." unique_id=1169869961 node_paths=PackedStringArray("chew_zone")]
 process_mode = 3
+position = Vector2(0, 100)
 collision_mask = 3
-sync_to_physics = true
 script = ExtResource("1_jaw")
 chew_zone = NodePath("../ChewZone")
 
-[node name="JawVisual" type="Polygon2D" parent="Jaw"]
-polygon = PackedVector2Array(486, 94, 900, 94, 900, 130, 901, 130, 901, 539, 871, 539, 871, 130, 486, 130)
-color = Color(0.878431, 0.454902, 0.505882, 1)
+[node name="JawVisual" type="Sprite2D" parent="Jaw" unique_id=375004850]
+material = SubResource("Material_movable_mouth")
+position = Vector2(0, -100)
+texture = ExtResource("3_movable_mouth")
+centered = false
 
-[node name="JawCollision" type="CollisionShape2D" parent="Jaw"]
-position = Vector2(693, 112.00001)
+[node name="JawCollision" type="CollisionShape2D" parent="Jaw" unique_id=241673194]
+position = Vector2(678.63116, 189.20837)
 rotation = 0.034906585
 shape = SubResource("Shape_jaw")
 
-[node name="JawSideCollision" type="CollisionShape2D" parent="Jaw"]
+[node name="JawSideCollision" type="CollisionShape2D" parent="Jaw" unique_id=231764401]
 position = Vector2(885.99994, 332)
 rotation = 1.5759485
 shape = SubResource("Shape_jaw")
 
-[node name="ChewZone" type="Area2D" parent="."]
+[node name="ChewZone" type="Area2D" parent="." unique_id=2001283800]
 collision_layer = 0
 collision_mask = 2
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ChewZone"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ChewZone" unique_id=1022008556]
 position = Vector2(803, 270)
 shape = SubResource("Shape_chew")
 
-[node name="ThroatArea" type="Area2D" parent="."]
+[node name="ThroatArea" type="Area2D" parent="." unique_id=690986401]
 collision_layer = 0
 collision_mask = 4
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ThroatArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ThroatArea" unique_id=1490141659]
 position = Vector2(1009, 503)
 shape = SubResource("Shape_throat")
+
+[node name="EatingAreaWall" type="StaticBody2D" parent="." unique_id=-2111200768]
+position = Vector2(898.65625, 324)
+collision_layer = 8
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="EatingAreaWall" unique_id=1368237815]
+position = Vector2(-91.828125, 0)
+shape = SubResource("Shape_eating_wall")

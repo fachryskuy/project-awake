@@ -21,6 +21,7 @@ const DIALOGUE_EPISODE_ONE := preload("res://Script/dialogue_episode_01.gd")
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
 @onready var _right_eye: EyeMechanic = $EyeSplit/RightEye
 @onready var _eat_button: Button = $EatButton
+@onready var _game_music: AudioStreamPlayer = $InGameMusic
 
 var _background_origin: Vector2
 var _score := 0
@@ -31,6 +32,7 @@ var _autosave_timer := 0.0
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_start_game_music()
 	add_to_group("gameplay")
 	get_viewport().size_changed.connect(_fit_background_to_viewport)
 	_fit_background_to_viewport()
@@ -61,6 +63,15 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if SaveManager.is_run_session_active() and not _game_over.visible:
 		autosave_now()
+
+
+func _start_game_music() -> void:
+	var stream := _game_music.stream as AudioStreamMP3
+	if stream == null:
+		push_error("Main: InGameMusic must use an MP3 audio stream.")
+		return
+	stream.loop = true
+	_game_music.play()
 
 
 func _process(delta: float) -> void:
@@ -130,6 +141,10 @@ func _open_eating_screen() -> void:
 	screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	screen.connect("return_to_game", _on_eating_screen_returned)
 	_eating_screen = screen
+	_dialogue_reader.set_process_unhandled_input(false)
+	_typing.set_process_unhandled_key_input(false)
+	if _typing.is_active():
+		_typing.set_process(false)
 	add_child(screen)
 
 
@@ -139,6 +154,10 @@ func _on_eating_screen_returned() -> void:
 
 	_eating_screen.queue_free()
 	_eating_screen = null
+	_dialogue_reader.set_process_unhandled_input(true)
+	_typing.set_process_unhandled_key_input(true)
+	if _typing.is_active():
+		_typing.set_process(true)
 	if _game_over.visible:
 		get_tree().paused = true
 	autosave_now()

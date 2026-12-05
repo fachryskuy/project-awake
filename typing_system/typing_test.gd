@@ -13,9 +13,6 @@ var _log_lines: Array[String] = []
 var _last_unhandled_key := ""
 var _drag_press_count := 0
 var _drag_motion_count := 0
-var _last_time_left := 0.0
-var _last_time_total := 0.0
-var _last_logged_second := -1
 
 
 func _ready() -> void:
@@ -25,7 +22,6 @@ func _ready() -> void:
 	typing.dialogue_succeeded.connect(_on_dialogue_succeeded)
 	typing.dialogue_failed.connect(_on_dialogue_failed)
 	typing.mistake_made.connect(_on_mistake_made)
-	typing.time_changed.connect(_on_time_changed)
 	typing.idle_entered.connect(_on_idle_entered)
 
 	%CancelButton.pressed.connect(_on_cancel_pressed)
@@ -71,13 +67,8 @@ func _dialogue_text(entry: Dictionary) -> String:
 
 
 func _update_state_label() -> void:
-	var time_text := "-"
-	if typing.is_active():
-		time_text = "%.1f / %.1fs" % [_last_time_left, _last_time_total]
-
-	_state_label.text = "Typing: %s   Time: %s\nScript lines: %d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
+	_state_label.text = "Typing: %s\nScript lines: %d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
 		typing.get_state_name(),
-		time_text,
 		DIALOGUE_EPISODE_ONE.LINES.size(),
 		_last_unhandled_key if _last_unhandled_key != "" else "-",
 		_drag_press_count,
@@ -100,7 +91,6 @@ func _on_cancel_pressed() -> void:
 
 
 func _on_dialogue_started(index: int, text: String) -> void:
-	_last_logged_second = -1
 	_log("dialogue_started(%d, \"%s\")" % [index, text])
 
 
@@ -114,15 +104,6 @@ func _on_dialogue_failed(index: int, reason: String) -> void:
 
 func _on_mistake_made(count: int, max_mistakes: int) -> void:
 	_log("mistake_made(%d, %d)" % [count, max_mistakes])
-
-
-func _on_time_changed(time_left: float, time_total: float) -> void:
-	_last_time_left = time_left
-	_last_time_total = time_total
-	var second := int(ceil(time_left))
-	if second != _last_logged_second:
-		_last_logged_second = second
-		_log("time_changed(%.1f / %.1f)" % [time_left, time_total])
 
 
 func _on_idle_entered() -> void:

@@ -22,8 +22,16 @@ func _ready() -> void:
 
 
 func contains_point(viewport_position: Vector2) -> bool:
-	var visual := $JawVisual as Polygon2D
-	return Geometry2D.is_point_in_polygon(to_local(viewport_position), visual.polygon)
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = viewport_position
+	query.collision_mask = collision_layer
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+
+	for result in get_world_2d().direct_space_state.intersect_point(query):
+		if result.get("collider") == self:
+			return true
+	return false
 
 
 func start_drag(mouse_position: Vector2) -> void:

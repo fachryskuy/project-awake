@@ -116,8 +116,7 @@ func _start_player_input(line: Dictionary) -> void:
 	var started := _player_typing.start_dialogue(
 		_line_index,
 		str(line["speaker"]),
-		text,
-		float(line.get("time_override", 0.0))
+		text
 	)
 	if not started:
 		_player_input_pending = false

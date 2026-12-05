@@ -1,6 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://eating_system/eating_jaw.gd" id="1_jaw"]
+[ext_resource type="Script" path="res://eating_system/eating_mouth_part.gd" id="2_part"]
 
 [sub_resource type="RectangleShape2D" id="Shape_top"]
 size = Vector2(665.0625, 38)
@@ -19,24 +20,36 @@ size = Vector2(220.6875, 288.4375)
 
 [node name="Rahmat" type="Node2D"]
 
-[node name="MouthInterior" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(500, 64, 1106, 64, 1106, 476, 900, 476, 900, 130, 500, 130)
-color = Color(0.0784314, 0.027451, 0.0431373, 1)
+[node name="MouthInterior" type="Node2D" parent="."]
+script = ExtResource("2_part")
+part = 0
 
 [node name="TopMouth" type="StaticBody2D" parent="."]
 collision_mask = 0
 
-[node name="TopLip" type="Polygon2D" parent="TopMouth"]
-polygon = PackedVector2Array(482, 26, 1147, 26, 1147, 64, 482, 64)
-color = Color(0.619608, 0.254902, 0.345098, 1)
+[node name="UpperHead" type="Node2D" parent="TopMouth"]
+script = ExtResource("2_part")
+part = 1
+
+[node name="Uvula" type="Node2D" parent="TopMouth"]
+script = ExtResource("2_part")
+part = 2
+
+[node name="UpperTeeth" type="Node2D" parent="TopMouth"]
+script = ExtResource("2_part")
+part = 4
+
+[node name="UpperGums" type="Node2D" parent="TopMouth"]
+script = ExtResource("2_part")
+part = 3
+
+[node name="UpperLip" type="Node2D" parent="TopMouth"]
+script = ExtResource("2_part")
+part = 5
 
 [node name="TopCollision" type="CollisionShape2D" parent="TopMouth"]
 position = Vector2(814.53125, 45)
 shape = SubResource("Shape_top")
-
-[node name="SideLip" type="Polygon2D" parent="TopMouth"]
-polygon = PackedVector2Array(1106, 34, 1135, 34, 1135, 646, 1106, 646)
-color = Color(0.619608, 0.254902, 0.345098, 1)
 
 [node name="SideCollision" type="CollisionShape2D" parent="TopMouth"]
 position = Vector2(1120.5313, 340.10156)
@@ -51,8 +64,28 @@ script = ExtResource("1_jaw")
 chew_zone = NodePath("../ChewZone")
 
 [node name="JawVisual" type="Polygon2D" parent="Jaw"]
-polygon = PackedVector2Array(486, 94, 900, 94, 900, 130, 901, 130, 901, 539, 871, 539, 871, 130, 486, 130)
-color = Color(0.878431, 0.454902, 0.505882, 1)
+polygon = PackedVector2Array(458, 76, 902, 80, 902, 655, 836, 655, 796, 232, 464, 174)
+color = Color(1, 1, 1, 0)
+
+[node name="LowerJawBody" type="Node2D" parent="Jaw"]
+script = ExtResource("2_part")
+part = 6
+
+[node name="Tongue" type="Node2D" parent="Jaw"]
+script = ExtResource("2_part")
+part = 7
+
+[node name="LowerTeeth" type="Node2D" parent="Jaw"]
+script = ExtResource("2_part")
+part = 9
+
+[node name="LowerGums" type="Node2D" parent="Jaw"]
+script = ExtResource("2_part")
+part = 8
+
+[node name="LowerLip" type="Node2D" parent="Jaw"]
+script = ExtResource("2_part")
+part = 10
 
 [node name="JawCollision" type="CollisionShape2D" parent="Jaw"]
 position = Vector2(693, 112.00001)

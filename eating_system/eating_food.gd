@@ -22,6 +22,9 @@ func _ready() -> void:
 
 func start_drag() -> void:
 	_dragging = true
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("play_sfx", "food_pickup")
 	_interpolation_mode_before_drag = physics_interpolation_mode
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	reset_physics_interpolation()
@@ -56,5 +59,11 @@ func chew() -> void:
 			randf_range(-12.0, 12.0),
 			randf_range(-12.0, 12.0)
 		)
+	var audio := get_node_or_null("/root/AudioManager")
 	if hp <= 0:
+		if audio != null:
+			audio.call("play_sfx", "food_crumb_break")
 		get_parent().queue_free()
+	else:
+		if audio != null:
+			audio.call("play_sfx", "food_chew")

@@ -24,6 +24,8 @@ var _holding := false
 var _keyboard_locked := false
 var _pointer_locked := false
 var _empty_announced := false
+var _was_refilling := false
+var _was_oxygen_critical := false
 var _fill_style: StyleBoxFlat
 
 @onready var _oxygen_bar: ProgressBar = %OxygenBar
@@ -61,6 +63,8 @@ func start() -> void:
 
 	running = true
 	_empty_announced = oxygen <= 0.0
+	_was_refilling = false
+	_was_oxygen_critical = oxygen > 0.0 and oxygen <= max_oxygen * 0.25
 	_keyboard_locked = Input.is_physical_key_pressed(breath_key)
 	_pointer_locked = false
 	_sync_requires_release()
@@ -140,7 +144,16 @@ func _process(delta: float) -> void:
 		_keyboard_locked = false
 	_sync_requires_release()
 	var keyboard_holds := key_pressed and not _keyboard_locked
+	var audio := get_node_or_null("/root/AudioManager")
 	var refilling := not requires_release and (_holding or keyboard_holds)
+	if refilling and not _was_refilling:
+		var low_ox := oxygen <= max_oxygen * 0.25
+		if audio != null:
+			audio.call("play_sfx", "breath_heavy" if low_ox else "breath_inhale")
+	elif not refilling and _was_refilling:
+		if audio != null:
+			audio.call("play_sfx", "breath_exhale")
+	_was_refilling = refilling
 
 	if refilling:
 		oxygen = minf(max_oxygen, oxygen + refill_per_second * refill_multiplier * delta)
@@ -149,12 +162,25 @@ func _process(delta: float) -> void:
 	else:
 		oxygen = maxf(0.0, oxygen - drain_per_second * drain_multiplier * delta)
 
+	var ox_ratio := clampf(oxygen / maxf(max_oxygen, 1.0), 0.0, 1.0)
+	if oxygen > 0.0 and ox_ratio <= 0.25:
+		if not _was_oxygen_critical:
+			_was_oxygen_critical = true
+			if audio != null:
+				audio.call("play_sfx", "oxygen_critical")
+	elif _was_oxygen_critical and ox_ratio >= 0.35:
+		_was_oxygen_critical = false
+		if audio != null:
+			audio.call("play_sfx", "oxygen_recovery")
+
 	_update_oxygen_ui()
 	oxygen_changed.emit(oxygen)
 
 	if oxygen <= 0.0:
 		if not _empty_announced:
 			_empty_announced = true
+			if audio != null:
+				audio.call("play_sfx", "oxygen_depleted")
 			oxygen_depleted.emit()
 	elif _empty_announced:
 		_empty_announced = false

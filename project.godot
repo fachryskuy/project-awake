@@ -19,10 +19,15 @@ run/main_scene="res://Scene/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [autoload]
 
 GameManager="*res://Script/GameManager.gd"
 SaveManager="*res://Script/SaveManager.gd"
+AudioManager="*res://Script/AudioManager.gd"
 
 [layer_names]
 

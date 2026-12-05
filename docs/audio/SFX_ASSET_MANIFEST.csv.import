@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://daf3gutxbejse"
+
+[deps]
+
+files=["res://docs/audio/SFX_ASSET_MANIFEST.event.translation", "res://docs/audio/SFX_ASSET_MANIFEST.asset.translation", "res://docs/audio/SFX_ASSET_MANIFEST.creator.translation", "res://docs/audio/SFX_ASSET_MANIFEST.source.translation", "res://docs/audio/SFX_ASSET_MANIFEST.license.translation", "res://docs/audio/SFX_ASSET_MANIFEST.attribution.translation", "res://docs/audio/SFX_ASSET_MANIFEST.original.translation", "res://docs/audio/SFX_ASSET_MANIFEST.imported.translation", "res://docs/audio/SFX_ASSET_MANIFEST.implementation.translation", "res://docs/audio/SFX_ASSET_MANIFEST.actual.translation"]
+
+source_file="res://docs/audio/SFX_ASSET_MANIFEST.csv"
+dest_files=["res://docs/audio/SFX_ASSET_MANIFEST.event.translation", "res://docs/audio/SFX_ASSET_MANIFEST.asset.translation", "res://docs/audio/SFX_ASSET_MANIFEST.creator.translation", "res://docs/audio/SFX_ASSET_MANIFEST.source.translation", "res://docs/audio/SFX_ASSET_MANIFEST.license.translation", "res://docs/audio/SFX_ASSET_MANIFEST.attribution.translation", "res://docs/audio/SFX_ASSET_MANIFEST.original.translation", "res://docs/audio/SFX_ASSET_MANIFEST.imported.translation", "res://docs/audio/SFX_ASSET_MANIFEST.implementation.translation", "res://docs/audio/SFX_ASSET_MANIFEST.actual.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

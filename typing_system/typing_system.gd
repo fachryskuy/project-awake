@@ -1,11 +1,10 @@
 class_name TypingSystem
 extends Control
 
-signal request_started(index: int, text: String)
-signal request_succeeded(index: int)
-signal request_failed(index: int, reason: String)
+signal dialogue_started(index: int, text: String)
+signal dialogue_succeeded(index: int)
+signal dialogue_failed(index: int, reason: String)
 signal mistake_made(count: int, max_mistakes: int)
-signal time_changed(time_left: float, time_total: float)
 signal idle_entered
 
 enum State { IDLE, TYPING, RESULT }
@@ -13,8 +12,6 @@ enum State { IDLE, TYPING, RESULT }
 const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 
 @export_group("Typing")
-@export var seconds_per_char: float = 0.5
-@export var buffer_seconds: float = 3.0
 @export var max_mistakes: int = 3
 
 @export_group("UI")
@@ -28,25 +25,24 @@ const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 
 var _state: State = State.IDLE
 var _index: int = -1
+var _speaker: String = ""
 var _text: String = ""
 var _typed_count: int = 0
 var _mistakes: int = 0
-var _time_total: float = 0.0
-var _time_left: float = 0.0
 var _result_left: float = 0.0
 var _last_wrong: bool = false
 var _fade_tween: Tween
 var _flash_tween: Tween
-var _fill_style: StyleBoxFlat
 
 @onready var _panel: PanelContainer = %RequestPanel
-@onready var _time_bar: ProgressBar = %TimeBar
-@onready var _time_label: Label = %TimeLabel
+@onready var _title_label: Label = $RequestPanel/Margin/VBox/Header/Title
+@onready var _slip_number: Label = %SlipNumber
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
 @onready var _hint_label: Label = %HintLabel
-@onready var _mistake_label: Label = %MistakeLabel
 @onready var _result_label: Label = %ResultLabel
-@onready var _slip_number: Label = %SlipNumber
+@onready var _mistake_label: Label = %MistakeLabel
+@onready var _time_label: Label = %TimeLabel
+@onready var _time_bar: ProgressBar = %TimeBar
 @onready var _screen_flash: ColorRect = %ScreenFlash
 
 
@@ -55,52 +51,47 @@ func _ready() -> void:
 	_panel.visible = false
 	_panel.modulate.a = 0.0
 	_hint_label.visible = true
+	_hint_label.text = "Ketik untuk membalas  ·  spasi = ␣"
 	_result_label.visible = false
 	_result_label.text = ""
-	_time_label.text = ""
+	_time_label.visible = false
+	_time_bar.visible = false
 	_mistake_label.text = ""
 	_screen_flash.modulate.a = 0.0
 	set_process(false)
 
-	var fill := _time_bar.get_theme_stylebox("fill")
-	if fill is StyleBoxFlat:
-		_fill_style = fill.duplicate()
-		_time_bar.add_theme_stylebox_override("fill", _fill_style)
 
-
-func start_request(index: int) -> bool:
+func start_dialogue(index: int, speaker: String, text: String) -> bool:
 	if get_tree().paused:
 		return false
 	if _state != State.IDLE:
 		return false
-	if index < 0 or index >= FoodRequests.REQUESTS.size():
-		push_error("TypingSystem: invalid request index %d" % index)
+	if index < 0:
+		push_error("TypingSystem: invalid dialogue index %d" % index)
 		return false
-
-	var entry: Dictionary = FoodRequests.REQUESTS[index]
-	var text := str(entry.get("text", ""))
 	if text.is_empty():
-		push_error("TypingSystem: request %d has empty text" % index)
+		push_error("TypingSystem: dialogue %d has empty text" % index)
 		return false
 
-	return _begin_request(index, text, float(entry.get("time_override", 0.0)))
+	_speaker = speaker
+	_title_label.text = speaker.to_upper() if not speaker.is_empty() else "DIALOG"
+	return _begin_dialogue(index, text)
 
 
-func _begin_request(index: int, text: String, time_override: float) -> bool:
+func _begin_dialogue(index: int, text: String) -> bool:
 	_kill_fade()
 	_index = index
 	_text = text
 	_typed_count = 0
 	_mistakes = 0
-	_last_wrong = false
-	var computed_time := text.length() * maxf(seconds_per_char, 0.0) + maxf(buffer_seconds, 0.0)
-	_time_total = time_override if time_override > 0.0 else computed_time
-	_time_total = maxf(_time_total, 0.1)
-	_time_left = _time_total
 	_result_left = 0.0
+	_last_wrong = false
 	_state = State.TYPING
+	_sentence_label.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_LEFT if randf() < 0.5 else HORIZONTAL_ALIGNMENT_RIGHT
+	)
 
-	_panel.position = ui_position
+	_panel.position = _random_panel_position()
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	_hint_label.visible = true
@@ -108,18 +99,21 @@ func _begin_request(index: int, text: String, time_override: float) -> bool:
 	_result_label.text = ""
 	_slip_number.text = "No. %02d" % (index + 1)
 	_update_ui()
-	_emit_time()
 	set_process(true)
 	_fade_in()
 
-	request_started.emit(_index, _text)
+	dialogue_started.emit(_index, _text)
 	return true
 
 
-func cancel_request() -> void:
+func cancel_dialogue() -> void:
 	if _state == State.IDLE:
 		return
 	_hide_and_idle()
+
+
+func cancel_request() -> void:
+	cancel_dialogue()
 
 
 func is_active() -> bool:
@@ -136,14 +130,6 @@ func get_state_name() -> String:
 			return "idle"
 
 
-func get_time_left() -> float:
-	return _time_left
-
-
-func get_time_total() -> float:
-	return _time_total
-
-
 func get_mistakes() -> int:
 	return _mistakes
 
@@ -154,91 +140,46 @@ func get_typed_count() -> int:
 
 func get_save_state() -> Dictionary:
 	return {
-		"state": get_state_name(),
+		"state": _state,
 		"index": _index,
+		"speaker": _speaker,
 		"text": _text,
 		"typed_count": _typed_count,
 		"mistakes": _mistakes,
-		"time_total": _time_total,
-		"time_left": _time_left,
-		"result_left": _result_left,
-		"last_wrong": _last_wrong,
-		"result_text": _result_label.text if is_node_ready() else "",
-		"result_color": _result_label.get_theme_color("font_color").to_html() if is_node_ready() else "",
 	}
 
 
 func restore_save_state(state: Dictionary) -> void:
 	if state.is_empty():
 		return
-
-	_kill_fade()
-	_index = int(state.get("index", -1))
-	_text = str(state.get("text", ""))
-	_typed_count = clampi(int(state.get("typed_count", 0)), 0, _text.length())
-	_mistakes = maxi(int(state.get("mistakes", 0)), 0)
-	_time_total = maxf(float(state.get("time_total", 0.0)), 0.1)
-	_time_left = clampf(float(state.get("time_left", _time_total)), 0.0, _time_total)
-	_result_left = maxf(float(state.get("result_left", 0.0)), 0.0)
-	_last_wrong = bool(state.get("last_wrong", false))
-
-	match str(state.get("state", "idle")):
-		"typing":
-			_state = State.TYPING
-		"result":
-			_state = State.RESULT
-		_:
-			_state = State.IDLE
-
-	if _state == State.IDLE:
-		_index = -1
-		_text = ""
-		_typed_count = 0
-		_mistakes = 0
-		_panel.visible = false
-		_panel.modulate.a = 0.0
-		_result_label.visible = false
-		_hint_label.visible = true
-		_time_label.text = ""
-		_mistake_label.text = ""
-		set_process(false)
+	var saved_state := int(state.get("state", State.IDLE))
+	if saved_state != State.TYPING:
+		cancel_dialogue()
 		return
-
-	_panel.position = ui_position
-	_panel.visible = true
-	_panel.modulate.a = 1.0
-	_slip_number.text = "No. %02d" % (_index + 1)
-	var is_result := _state == State.RESULT
-	_hint_label.visible = not is_result
-	_result_label.visible = is_result
-	if is_result:
-		_result_label.text = str(state.get("result_text", "Result."))
-		var color_html := str(state.get("result_color", ""))
-		if not color_html.is_empty():
-			_result_label.add_theme_color_override("font_color", Color.from_string(color_html, Color("#4d694d")))
+	var saved_index := int(state.get("index", -1))
+	var saved_text := str(state.get("text", ""))
+	if saved_index < 0 or saved_text.is_empty():
+		cancel_dialogue()
+		return
+	_speaker = str(state.get("speaker", "Kamu"))
+	_title_label.text = _speaker.to_upper()
+	_begin_dialogue(saved_index, saved_text)
+	_typed_count = clampi(int(state.get("typed_count", 0)), 0, _text.length())
+	_mistakes = clampi(int(state.get("mistakes", 0)), 0, max_mistakes)
 	_update_ui()
-	_emit_time()
-	set_process(true)
 
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
-
-	if _state == State.TYPING:
-		_time_left = maxf(_time_left - delta, 0.0)
-		_update_time_ui()
-		_emit_time()
-		if _time_left <= 0.0:
-			_finish(false, "timeout")
-	elif _state == State.RESULT:
+	if _state == State.RESULT:
 		_result_left -= delta
 		if _result_left <= 0.0:
 			_hide_and_idle()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _state != State.TYPING or get_tree().paused:
+	if get_tree().paused or _state != State.TYPING:
 		return
 
 	var key_event := event as InputEventKey
@@ -262,19 +203,24 @@ func _character_from_physical(code: Key) -> String:
 
 
 func _handle_character(character: String) -> void:
+	var audio := get_node_or_null("/root/AudioManager")
 	if _text.substr(_typed_count, 1) == character:
 		_typed_count += 1
 		_last_wrong = false
+		if audio != null:
+			audio.call("play_sfx", "type_key")
 		_update_ui()
 		if _typed_count >= _text.length():
 			_finish(true, "")
 	else:
 		_mistakes += 1
 		_last_wrong = true
+		if audio != null:
+			audio.call("play_sfx", "type_mistake")
 		mistake_made.emit(_mistakes, max_mistakes)
 		_flash(Color("#b5654f"), 0.06)
 		_update_ui()
-		if max_mistakes <= 0 or _mistakes >= max_mistakes:
+		if max_mistakes <= 0 or _mistakes > max_mistakes:
 			_finish(false, "too_many_mistakes")
 
 
@@ -284,20 +230,19 @@ func _finish(success: bool, reason: String) -> void:
 
 	_state = State.RESULT
 	_result_left = maxf(result_display_seconds, 0.0)
-	_update_time_ui()
 	_hint_label.visible = false
 	_result_label.visible = true
 
 	if success:
-		_result_label.text = "Permintaan terkirim."
+		_result_label.text = "Dialog terkirim."
 		_result_label.add_theme_color_override("font_color", Color("#4d694d"))
 		_flash(Color("#d9c8a6"), 0.05)
-		request_succeeded.emit(_index)
+		dialogue_succeeded.emit(_index)
 	else:
 		_result_label.text = "Gagal: %s." % _reason_text(reason)
 		_result_label.add_theme_color_override("font_color", Color("#9e4d40"))
 		_flash(Color("#b5654f"), 0.08)
-		request_failed.emit(_index, reason)
+		dialogue_failed.emit(_index, reason)
 
 	if _result_left <= 0.0:
 		_hide_and_idle()
@@ -307,8 +252,6 @@ func _reason_text(reason: String) -> String:
 	match reason:
 		"too_many_mistakes":
 			return "terlalu banyak kesalahan"
-		"timeout":
-			return "waktu habis"
 		_:
 			return reason.replace("_", " ")
 
@@ -321,7 +264,7 @@ func _hide_and_idle() -> void:
 	_text = ""
 	idle_entered.emit()
 
-	if not _panel.visible:
+	if _state != State.IDLE or not _panel.visible:
 		return
 	if fade_seconds <= 0.0:
 		_panel.visible = false
@@ -340,29 +283,6 @@ func _update_ui() -> void:
 		"font_color",
 		Color("#9c4f42") if _mistakes > 0 else Color("#6b5d4a")
 	)
-	_update_time_ui()
-
-
-func _update_time_ui() -> void:
-	_time_label.text = "sisa %d dtk" % ceili(_time_left)
-	var ratio := _time_left / maxf(_time_total, 0.001)
-	_time_bar.value = clampf(ratio, 0.0, 1.0)
-	if _fill_style == null:
-		return
-
-	var bar_color: Color
-	var text_color: Color
-	if ratio > 0.5:
-		bar_color = Color("#6f6657")
-		text_color = Color("#6b5d4a")
-	elif ratio > 0.25:
-		bar_color = Color("#7e5a2a")
-		text_color = Color("#7e5a2a")
-	else:
-		bar_color = Color("#8e4034")
-		text_color = Color("#9e4a3d")
-	_fill_style.bg_color = bar_color
-	_time_label.add_theme_color_override("font_color", text_color)
 
 
 func _build_sentence_bbcode() -> String:
@@ -384,6 +304,18 @@ func _display_chars(value: String) -> String:
 	return value.replace(" ", "␣")
 
 
+func _random_panel_position() -> Vector2:
+	var viewport_size := get_viewport_rect().size
+	var panel_size := _panel.size
+	var max_x := maxf(viewport_size.x - panel_size.x - 24.0, 24.0)
+	var min_y := 84.0
+	var max_y := maxf(viewport_size.y - panel_size.y - 24.0, min_y)
+	return Vector2(
+		randf_range(24.0, max_x),
+		randf_range(min_y, max_y)
+	)
+
+
 func _build_mistake_text() -> String:
 	if max_mistakes <= 0:
 		return "salah %d" % _mistakes
@@ -394,10 +326,6 @@ func _build_mistake_text() -> String:
 	if _mistakes > max_mistakes:
 		count_text = str(_mistakes)
 	return "salah %s   %s" % [count_text, marks]
-
-
-func _emit_time() -> void:
-	time_changed.emit(_time_left, _time_total)
 
 
 func _fade_in() -> void:

@@ -324,6 +324,60 @@ func finish_run(run_snapshot: Dictionary) -> bool:
 	return saved
 
 
+func complete_level(
+	run_snapshot: Dictionary,
+	completed_level: int,
+	next_level: int
+) -> bool:
+	if _active_campaign_data.is_empty():
+		last_error = "No active campaign to save."
+		end_run_session()
+		return false
+	if completed_level < 1 or next_level < 0:
+		last_error = "Invalid level checkpoint."
+		return false
+	if next_level > 0 and next_level <= completed_level:
+		last_error = "The next level must be higher than the completed level."
+		return false
+
+	var completed_run := run_snapshot.duplicate(true)
+	completed_run["status"] = RUN_COMPLETED if next_level == 0 else RUN_ACTIVE
+	_active_campaign_data["run"] = completed_run
+	_update_campaign_bests(_active_campaign_data)
+	_update_profile_bests(completed_run)
+
+	var campaign: Dictionary = (
+		_active_campaign_data.get("campaign", {}) as Dictionary
+	).duplicate(true)
+	campaign["highest_completed_level"] = maxi(
+		_as_int(campaign.get("highest_completed_level", 0), 0),
+		completed_level
+	)
+	campaign["current_level"] = next_level if next_level > 0 else 1
+	_active_campaign_data["campaign"] = campaign
+
+	if next_level > 0:
+		var next_run := _default_run()
+		var next_gameplay: Dictionary = next_run.get("gameplay_state", {})
+		next_gameplay["current_level"] = next_level
+		next_run["gameplay_state"] = next_gameplay
+		_active_campaign_data["run"] = next_run
+		_active_campaign_data["campaign_status"] = RUN_ACTIVE
+	else:
+		_active_campaign_data["campaign_status"] = RUN_COMPLETED
+
+	_active_campaign_data["last_saved_at"] = _now()
+	if not _write_campaign(_active_campaign_data):
+		end_run_session()
+		return false
+
+	_write_profile()
+	save_count += 1
+	last_error = ""
+	end_run_session()
+	return true
+
+
 func delete_campaign_save() -> bool:
 	if _run_session_active:
 		last_error = "Cannot delete the campaign save during an active run."
@@ -335,6 +389,10 @@ func delete_campaign_save() -> bool:
 	_start_context = {}
 	last_error = ""
 	return true
+
+
+func record_dialogue_outcome(success: bool, dialogue_id: String = "") -> void:
+	record_request_outcome(success, dialogue_id)
 
 
 func record_request_outcome(success: bool, _request_id: String = "") -> void:
@@ -480,6 +538,8 @@ func _default_campaign_save(difficulty: String) -> Dictionary:
 func _default_campaign(difficulty: String) -> Dictionary:
 	return {
 		"base_difficulty": difficulty,
+		"current_level": 1,
+		"highest_completed_level": 0,
 		"story_progress": {},
 		"story_flags": {},
 		"dialogue_choices": {},

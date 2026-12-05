@@ -614,6 +614,10 @@ func update_vitals(hp_ratio: float, oxygen_ratio: float) -> void:
 	_oxygen_depleted = oxygen_is_depleted
 
 
+func record_dialogue_result(success: bool) -> void:
+	record_request_result(success)
+
+
 func record_request_result(success: bool) -> void:
 	if not _active:
 		return

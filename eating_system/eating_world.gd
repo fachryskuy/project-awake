@@ -1,5 +1,7 @@
 extends Node2D
 
+signal stomach_progress_changed(value: float)
+
 const RESPAWN_DELAY_SECONDS := 1.0
 
 @onready var _hungry_bar: ProgressBar = $HungryBar
@@ -175,8 +177,18 @@ func _on_food_gone() -> void:
 	_spawn_food()
 
 
+func set_stomach_progress(value: float) -> void:
+	if _hungry_bar == null:
+		return
+	_hungry_bar.value = clampf(value, 0.0, _hungry_bar.max_value)
+
+
 func _on_swallowed(amount: float) -> void:
 	_hungry_bar.value = minf(_hungry_bar.value + amount, _hungry_bar.max_value)
+	var audio := get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.call("play_sfx", "food_swallow")
+	stomach_progress_changed.emit(_hungry_bar.value)
 
 
 func _exit_tree() -> void:

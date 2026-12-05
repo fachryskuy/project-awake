@@ -24,6 +24,7 @@ var _starting := false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_cards()
+	_setup_ui_audio()
 	select_difficulty("")
 	_apply_responsive_layout()
 	resized.connect(_apply_responsive_layout)
@@ -74,6 +75,7 @@ func _build_cards() -> void:
 func _on_card_toggled(pressed: bool, card: CARD_SCRIPT) -> void:
 	if _starting or not pressed:
 		return
+	AudioManager.play_sfx("ui_click")
 	_selected_difficulty = card.difficulty_id
 	_update_selection_ui()
 
@@ -98,6 +100,7 @@ func _on_start_button_pressed() -> void:
 		_status_label.text = str(creation.get("error", "Could not create the save."))
 		return
 	confirm_selection()
+	AudioManager.play_sfx("ui_new_game")
 
 	_starting = true
 	_start_button.disabled = true
@@ -124,7 +127,15 @@ func _open_gameplay() -> void:
 func _on_back_button_pressed() -> void:
 	if _starting:
 		return
+	AudioManager.play_sfx("ui_cancel")
 	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _setup_ui_audio() -> void:
+	AudioManager.attach_ui_button_sounds(_start_button, "")
+	AudioManager.attach_ui_button_sounds(_back_button, "")
+	for card in _cards:
+		AudioManager.attach_ui_button_sounds(card, "")
 
 
 func _unhandled_input(event: InputEvent) -> void:

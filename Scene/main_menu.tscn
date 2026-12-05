@@ -15,6 +15,7 @@
 [ext_resource type="Texture2D" uid="uid://4n87itkfc8f7" path="res://assets/ui/Quit_Button_Normal.png" id="12_quit_normal"]
 [ext_resource type="Texture2D" uid="uid://3h4dlu8tp6qa" path="res://assets/ui/Quit_Button_Pressed.png" id="13_quit_pressed"]
 [ext_resource type="Texture2D" uid="uid://daiftsomtu851" path="res://assets/ui/Quit_Button_Hover.png" id="14_quit_hover"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/MainMenuBGM.mp3" id="16_menu_music"]
 
 [sub_resource type="SystemFont" id="SystemFont_notice"]
 font_names = PackedStringArray("American Typewriter", "Courier New", "Courier", "Liberation Mono", "DejaVu Sans Mono", "monospace")
@@ -45,6 +46,11 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_ftydy")
+
+[node name="MenuMusic" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("16_menu_music")
+autoplay = true
+bus = &"Music"
 
 [node name="Background" type="ColorRect" parent="." unique_id=1859616296]
 layout_mode = 1

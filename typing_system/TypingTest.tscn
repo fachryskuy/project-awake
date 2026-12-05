@@ -1,8 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://typing_system/typing_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="2_typing"]
-[ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="3_scheduler"]
 [ext_resource type="PackedScene" path="res://breathing_system/BreathingSystem.tscn" id="4_breathing"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_debug"]
@@ -52,16 +51,11 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 376.0
 offset_bottom = 496.0
-breath_key = 4194325
 drain_per_second = 0.5
+choke_enabled = false
 
 [node name="TypingSystem" parent="." instance=ExtResource("2_typing")]
 ui_position = Vector2(400, 40)
-
-[node name="RequestScheduler" parent="." instance=ExtResource("3_scheduler")]
-first_request_delay_seconds = 2.0
-min_interval_seconds = 2.0
-max_interval_seconds = 4.0
 
 [node name="DebugPanel" type="PanelContainer" parent="."]
 layout_mode = 0
@@ -89,41 +83,13 @@ theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
 theme_override_font_sizes/font_size = 14
 text = "TYPING TEST / DEBUG"
 
-[node name="SchedulerButtons" type="HBoxContainer" parent="DebugPanel/Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="StartSchedulerButton" type="Button" parent="DebugPanel/Margin/VBox/SchedulerButtons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 28)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Start Scheduler"
-
-[node name="StopSchedulerButton" type="Button" parent="DebugPanel/Margin/VBox/SchedulerButtons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 28)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Stop Scheduler"
-
-[node name="PauseSchedulerButton" type="Button" parent="DebugPanel/Margin/VBox/SchedulerButtons"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 28)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Pause Scheduler"
-
-[node name="RequestsCaption" type="Label" parent="DebugPanel/Margin/VBox"]
+[node name="DialoguesCaption" type="Label" parent="DebugPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.560784, 0.65098, 0.701961, 1)
 theme_override_font_sizes/font_size = 12
-text = "Start request by index:"
+text = "Start dialogue by index:"
 
-[node name="RequestGrid" type="GridContainer" parent="DebugPanel/Margin/VBox"]
+[node name="DialogueGrid" type="GridContainer" parent="DebugPanel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 4
@@ -135,7 +101,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 focus_mode = 0
-text = "Cancel Current Request"
+text = "Cancel Current Dialogue"
 
 [node name="StateLabel" type="Label" parent="DebugPanel/Margin/VBox"]
 unique_name_in_owner = true

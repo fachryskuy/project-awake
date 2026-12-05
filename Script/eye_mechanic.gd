@@ -89,15 +89,30 @@ func _set_opening(value: float) -> void:
 	var was_open := is_open()
 	opening = value
 	var currently_open := is_open()
+	if not currently_open:
+		dryness = 0.0
 	if was_open != currently_open:
 		eye_open_state_changed.emit(currently_open)
-		if not currently_open:
-			dryness = 0.0
 	queue_redraw()
 
 
 func is_open() -> bool:
 	return opening > CLOSED_THRESHOLD
+
+
+func is_point_open(screen_position: Vector2) -> bool:
+	var local_position := get_global_transform_with_canvas().affine_inverse() * screen_position
+	if not Rect2(Vector2.ZERO, size).has_point(local_position) or not is_open():
+		return false
+
+	var horizontal_progress := clampf(local_position.x / maxf(size.x, 1.0), 0.0, 1.0)
+	var center_y := size.y * 0.5
+	var lid_travel := size.y * 0.5 * opening
+	var curve_height := size.y * 0.5 * opening * (1.0 - opening)
+	var curve := sin(PI * horizontal_progress)
+	var upper_edge := center_y - lid_travel - curve_height * curve
+	var lower_edge := center_y + lid_travel + curve_height * curve
+	return local_position.y >= upper_edge and local_position.y <= lower_edge
 
 
 func get_save_state() -> Dictionary:

@@ -20,6 +20,7 @@ func _ready() -> void:
 	_confirm_overlay.visible = false
 	_style_confirm_button(_cancel_confirm_button)
 	_style_confirm_button(_confirm_overwrite_button)
+	_setup_ui_audio()
 	refresh_save_state()
 
 
@@ -48,8 +49,10 @@ func refresh_save_state() -> void:
 func _on_new_game_button_pressed() -> void:
 	var summary := SaveManager.get_campaign_summary()
 	if bool(summary.get("has_existing_save", false)):
+		AudioManager.play_sfx("ui_click")
 		_show_overwrite_confirmation(summary)
 		return
+	AudioManager.play_sfx("ui_new_game")
 	_open_difficulty_select()
 
 
@@ -68,6 +71,7 @@ func _on_continue_button_pressed() -> void:
 	if gameplay_scene == "":
 		push_error("MainMenu: gameplay_scene is not assigned.")
 		return
+	AudioManager.play_sfx("ui_continue")
 	get_tree().change_scene_to_file(gameplay_scene)
 
 
@@ -88,11 +92,13 @@ func _show_overwrite_confirmation(summary: Dictionary) -> void:
 
 
 func _on_overwrite_confirmed() -> void:
+	AudioManager.play_sfx("ui_confirm")
 	_confirm_overlay.visible = false
 	_open_difficulty_select()
 
 
 func _on_overwrite_cancelled() -> void:
+	AudioManager.play_sfx("ui_cancel")
 	_confirm_overlay.visible = false
 	_new_game_button.grab_focus()
 
@@ -105,6 +111,7 @@ func _open_difficulty_select() -> void:
 
 
 func _on_options_button_pressed() -> void:
+	AudioManager.play_sfx("ui_click")
 	if options_scene != "":
 		get_tree().change_scene_to_file(options_scene)
 	else:
@@ -112,7 +119,17 @@ func _on_options_button_pressed() -> void:
 
 
 func _on_quit_button_pressed() -> void:
+	AudioManager.play_sfx("ui_click")
 	get_tree().quit()
+
+
+func _setup_ui_audio() -> void:
+	for btn in [_new_game_button, _continue_button, _cancel_confirm_button, _confirm_overwrite_button]:
+		AudioManager.attach_ui_button_sounds(btn, "")
+	for node_path in ["CenterContainer/VBoxContainer/Option_Button", "CenterContainer/VBoxContainer/Quit_Button"]:
+		var btn := get_node_or_null(node_path) as BaseButton
+		if btn != null:
+			AudioManager.attach_ui_button_sounds(btn, "")
 
 
 func _unhandled_input(event: InputEvent) -> void:

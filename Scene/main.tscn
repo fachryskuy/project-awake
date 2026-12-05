@@ -5,9 +5,19 @@
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
-[ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="5_scheduler"]
 [ext_resource type="Script" path="res://Script/HealthSystem.gd" id="6_health"]
 [ext_resource type="Script" path="res://Script/DifficultyDirector.gd" id="7_difficulty"]
+[ext_resource type="Texture2D" path="res://assets/ui/TextBox_Awake (1).png" id="8_dialogue_texture"]
+[ext_resource type="FontFile" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="9_font_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="10_font_italic"]
+[ext_resource type="Script" path="res://Script/dialogue_reader.gd" id="11_dialogue_reader"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/Ingame Music.mp3" id="12_ingame_music"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_ow1sv"]
+font = ExtResource("9_font_bold")
+
+[sub_resource type="LabelSettings" id="LabelSettings_75buv"]
+font = ExtResource("10_font_italic")
 
 [node name="MAIN" type="Control" unique_id=1543667033]
 layout_mode = 3
@@ -18,11 +28,35 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
+[node name="InGameMusic" type="AudioStreamPlayer" parent="." unique_id=706434290]
+stream = ExtResource("12_ingame_music")
+volume_db = -20.0
+bus = &"Music"
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1794775319]
+z_index = -2
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+anchor_bottom = 1.046
+offset_left = -60.0
+offset_top = -35.0
+offset_right = 66.0
+offset_bottom = 0.1920166
+color = Color(0, 0, 0, 1)
+
 [node name="Background(PlaceHolder)" type="Sprite2D" parent="." unique_id=978144836]
+z_index = -2
+z_as_relative = false
 position = Vector2(577.3486, 320.68573)
+scale = Vector2(1.1, 1.1)
 texture = ExtResource("2_2wwxx")
 
+[node name="LevelCharacter" type="Sprite2D" parent="Background(PlaceHolder)" unique_id=448236474]
+z_index = 1
+
 [node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
+z_index = -1
 layout_mode = 1
 
 [node name="EyeSplit" type="HBoxContainer" parent="." unique_id=301077454]
@@ -34,21 +68,18 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 0
 
-[node name="LeftEye" type="Control" parent="EyeSplit" unique_id=1322448195]
+[node name="LeftEye" type="Control" parent="EyeSplit" unique_id=1423180268]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
 script = ExtResource("2_eye")
 
-[node name="RightEye" type="Control" parent="EyeSplit" unique_id=2114911943]
+[node name="RightEye" type="Control" parent="EyeSplit" unique_id=1644868534]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
 script = ExtResource("2_eye")
 
 [node name="BreathingHUD" parent="." unique_id=2135037612 instance=ExtResource("3_hud")]
 layout_mode = 1
-breath_key = 4194325
 
 [node name="HealthSystem" type="Node" parent="."]
 script = ExtResource("6_health")
@@ -56,15 +87,18 @@ script = ExtResource("6_health")
 [node name="DifficultyDirector" type="Node" parent="."]
 script = ExtResource("7_difficulty")
 
-[node name="EatButton" type="Button" parent="."]
+[node name="EatButton" type="Button" parent="." unique_id=211838016]
+z_index = -1
+layout_mode = 0
 offset_left = 16.0
 offset_top = 14.0
 offset_right = 136.0
 offset_bottom = 42.0
 text = "EAT [E]"
 
-[node name="ScoreLabel" type="Label" parent="."]
+[node name="ScoreLabel" type="Label" parent="." unique_id=1043742451]
 unique_name_in_owner = true
+layout_mode = 0
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -73,13 +107,12 @@ offset_top = 14.0
 offset_right = -16.0
 offset_bottom = 40.0
 grow_horizontal = 0
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 text = "SCORE 0"
 horizontal_alignment = 2
 vertical_alignment = 1
-
-[node name="RequestScheduler" parent="." unique_id=1302627851 instance=ExtResource("5_scheduler")]
 
 [node name="GameOverOverlay" type="Control" parent="." unique_id=1479979309]
 unique_name_in_owner = true
@@ -92,54 +125,117 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Dim" type="ColorRect" parent="GameOverOverlay" unique_id=422064411]
+[node name="Dimmer" type="ColorRect" parent="GameOverOverlay" unique_id=1261151822]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
-color = Color(0.0156863, 0.027451, 0.0470588, 0.85)
+color = Color(0.0392157, 0.0627451, 0.0980392, 0.78)
 
-[node name="CenterContainer" type="CenterContainer" parent="GameOverOverlay" unique_id=56987363]
+[node name="CenterContainer" type="CenterContainer" parent="GameOverOverlay" unique_id=1646632350]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 
-[node name="VBox" type="VBoxContainer" parent="GameOverOverlay/CenterContainer" unique_id=1236670152]
+[node name="VBox" type="VBoxContainer" parent="GameOverOverlay/CenterContainer" unique_id=850602450]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="GameOverOverlay/CenterContainer/VBox" unique_id=2087124253]
+[node name="Title" type="Label" parent="GameOverOverlay/CenterContainer/VBox" unique_id=2077849794]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.976471, 0.443137, 0.443137, 1)
 theme_override_font_sizes/font_size = 40
 text = "GAME OVER"
 horizontal_alignment = 1
 
-[node name="GameOverScoreLabel" type="Label" parent="GameOverOverlay/CenterContainer/VBox"]
+[node name="GameOverScoreLabel" type="Label" parent="GameOverOverlay/CenterContainer/VBox" unique_id=886705756]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 20
 text = "Score: 0"
 horizontal_alignment = 1
 
-[node name="RetryButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=721161654]
+[node name="RetryButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=1174880212]
 custom_minimum_size = Vector2(220, 48)
 layout_mode = 2
 text = "Retry"
 
-[node name="MenuButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=458991468]
+[node name="MenuButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=1671419112]
 custom_minimum_size = Vector2(220, 48)
 layout_mode = 2
 text = "Menu"
 
+[node name="DialogueBox" type="Control" parent="." unique_id=566320234]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("11_dialogue_reader")
+
+[node name="Artwork" type="TextureRect" parent="DialogueBox" unique_id=1079491886]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("8_dialogue_texture")
+stretch_mode = 5
+
+[node name="CharacterPortrait" type="TextureRect" parent="DialogueBox" unique_id=467709393]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.058
+anchor_top = 0.658
+anchor_right = 0.11
+anchor_bottom = 0.752
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueText" type="Label" parent="DialogueBox" unique_id=1910682158]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.16
+anchor_top = 0.75
+anchor_right = 0.86
+anchor_bottom = 0.94
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+label_settings = SubResource("LabelSettings_ow1sv")
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Name" type="Label" parent="DialogueBox" unique_id=1404726852]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.11800001
+anchor_top = 0.67600006
+anchor_right = 0.321
+anchor_bottom = 0.74700004
+offset_left = 2.0639954
+offset_top = -0.048034668
+offset_right = -1.7920227
+offset_bottom = -3.0560303
+label_settings = SubResource("LabelSettings_75buv")
+
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/MenuButton" to="." method="_on_menu_pressed"]
-[connection signal="pressed" from="EatButton" to="." method="_open_eating_screen"]

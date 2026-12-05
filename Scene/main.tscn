@@ -7,6 +7,15 @@
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
 [ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="5_scheduler"]
 [ext_resource type="Texture2D" uid="uid://52dljokl257e" path="res://assets/ui/TextBox_Awake (1).png" id="6_dialogue_texture"]
+[ext_resource type="FontFile" uid="uid://djydrdbyj3svk" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="8_c2iwn"]
+[ext_resource type="FontFile" uid="uid://drga7ie768jr7" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="9_3pt4j"]
+[ext_resource type="Script" path="res://Script/dialogue_reader.gd" id="10_dialogue_reader"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_ow1sv"]
+font = ExtResource("8_c2iwn")
+
+[sub_resource type="LabelSettings" id="LabelSettings_75buv"]
+font = ExtResource("9_3pt4j")
 
 [node name="MAIN" type="Control" unique_id=1543667033]
 layout_mode = 3
@@ -85,12 +94,13 @@ horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="EatButton" type="Button" parent="." unique_id=211838016]
+z_index = -1
 layout_mode = 0
 offset_left = 16.0
 offset_top = 14.0
 offset_right = 136.0
 offset_bottom = 42.0
-text = "EAT [E]"
+text = "EAT"
 
 [node name="RequestScheduler" parent="." unique_id=1302627851 instance=ExtResource("5_scheduler")]
 
@@ -163,6 +173,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+script = ExtResource("10_dialogue_reader")
 
 [node name="Artwork" type="TextureRect" parent="DialogueBox" unique_id=1079491886]
 layout_mode = 1
@@ -187,6 +198,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 24
+label_settings = SubResource("LabelSettings_ow1sv")
 vertical_alignment = 1
 autowrap_mode = 3
 
@@ -201,7 +213,7 @@ offset_left = 2.0639954
 offset_top = -0.048034668
 offset_right = -1.7920227
 offset_bottom = -3.0560303
+label_settings = SubResource("LabelSettings_75buv")
 
-[connection signal="pressed" from="EatButton" to="." method="_open_eating_screen"]
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/MenuButton" to="." method="_on_menu_pressed"]

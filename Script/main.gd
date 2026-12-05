@@ -6,11 +6,7 @@ const DRYNESS_DAMAGE_THRESHOLD := 0.5
 const SURVIVAL_SCORE_PER_SECOND := 1
 const FOOD_REQUEST_SCORE := 25
 const EATING_SCREEN_SCENE := preload("res://Scene/eating_screen.tscn")
-const DIALOGUE_TEST_LINES: Array[Dictionary] = [
-	{"name": "Rahmat", "text": "Kamu masih di sini?"},
-	{"name": "Rahmat", "text": "Aku mulai lapar. Bisa ambilkan air hangat?"},
-	{"name": "Kamu", "text": "Tentu. Aku akan mencarikannya."},
-]
+const DIALOGUE_EPISODE_ONE := preload("res://Script/dialogue_episode_01.gd")
 
 @onready var _breathing: BreathTargetSystem = $BreathingHUD
 @onready var _typing: TypingSystem = $TypingSystem
@@ -18,17 +14,13 @@ const DIALOGUE_TEST_LINES: Array[Dictionary] = [
 @onready var _game_over: Control = %GameOverOverlay
 @onready var _game_over_score: Label = %GameOverScoreLabel
 @onready var _score_label: Label = %ScoreLabel
-@onready var _dialogue_box: Control = %DialogueBox
-@onready var _dialogue_name: Label = $DialogueBox/Name
-@onready var _dialogue_text: Label = %DialogueText
+@onready var _dialogue_reader: DialogueReader = %DialogueBox
 @onready var _background: Sprite2D = $"Background(PlaceHolder)"
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
 @onready var _right_eye: EyeMechanic = $EyeSplit/RightEye
 @onready var _eat_button: Button = $EatButton
 
 var _background_origin: Vector2
-var _dialogue_tween: Tween
-var _dialogue_line_index := -1
 var _score := 0
 var _score_time_accumulator := 0.0
 var _eating_screen: Control
@@ -37,9 +29,7 @@ var _eating_screen: Control
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_viewport().size_changed.connect(_fit_background_to_viewport)
-	get_viewport().size_changed.connect(_update_dialogue_pivot)
 	_fit_background_to_viewport()
-	_update_dialogue_pivot()
 	_breathing.health_depleted.connect(_on_health_depleted)
 	_typing.request_succeeded.connect(_on_food_request_succeeded)
 	_update_score()
@@ -84,12 +74,7 @@ func _fit_background_to_viewport() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _eating_screen != null:
-		return
-	if _dialogue_box.visible:
-		if event.is_action_pressed("ui_accept"):
-			_advance_dialogue()
-			get_viewport().set_input_as_handled()
+	if _eating_screen != null or _dialogue_reader.is_active():
 		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
@@ -99,8 +84,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file("res://Scene/main_menu.tscn")
-	elif event.keycode == KEY_E:
-		_open_eating_screen()
 
 
 func _open_eating_screen() -> void:
@@ -134,6 +117,9 @@ func _input(event: InputEvent) -> void:
 	if not mouse_event.pressed or mouse_event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if _eat_button.get_global_rect().has_point(mouse_event.position):
+		if _left_eye.is_point_open(mouse_event.position):
+			_open_eating_screen()
+			get_viewport().set_input_as_handled()
 		return
 	if (
 		not _left_eye.is_point_open(mouse_event.position)
@@ -150,64 +136,7 @@ func _on_food_request_succeeded(_index: int) -> void:
 
 
 func _start_dialogue_test() -> void:
-	_dialogue_line_index = 0
-	_show_dialogue_test_line()
-
-
-func _advance_dialogue() -> void:
-	if _dialogue_line_index < 0:
-		hide_dialogue()
-		return
-
-	_dialogue_line_index += 1
-	if _dialogue_line_index >= DIALOGUE_TEST_LINES.size():
-		_dialogue_line_index = -1
-		hide_dialogue()
-		return
-
-	_show_dialogue_test_line()
-
-
-func _show_dialogue_test_line() -> void:
-	var line: Dictionary = DIALOGUE_TEST_LINES[_dialogue_line_index]
-	show_dialogue(line["text"], line["name"])
-
-
-func show_dialogue(text: String, CName: String) -> void:
-	_dialogue_text.text = text
-	_dialogue_name.text = CName
-	if _dialogue_tween != null and _dialogue_tween.is_running():
-		_dialogue_tween.kill()
-	if not _dialogue_box.visible:
-		_dialogue_box.modulate.a = 0.0
-		_dialogue_box.scale = Vector2.ONE * 0.96
-		_dialogue_box.show()
-
-	_dialogue_tween = create_tween().set_parallel(true)
-	_dialogue_tween.tween_property(_dialogue_box, "modulate:a", 1.0, 0.22)
-	_dialogue_tween.tween_property(_dialogue_box, "scale", Vector2.ONE, 0.28) \
-		.set_trans(Tween.TRANS_BACK) \
-		.set_ease(Tween.EASE_OUT)
-
-
-func hide_dialogue() -> void:
-	if not _dialogue_box.visible:
-		return
-	if _dialogue_tween != null and _dialogue_tween.is_running():
-		_dialogue_tween.kill()
-
-	_dialogue_tween = create_tween().set_parallel(true)
-	_dialogue_tween.tween_property(_dialogue_box, "modulate:a", 0.0, 0.16)
-	_dialogue_tween.tween_property(_dialogue_box, "scale", Vector2.ONE * 0.97, 0.16)
-	_dialogue_tween.finished.connect(_on_dialogue_hidden)
-
-
-func _on_dialogue_hidden() -> void:
-	_dialogue_box.hide()
-
-
-func _update_dialogue_pivot() -> void:
-	_dialogue_box.pivot_offset = _dialogue_box.size * 0.5
+	_dialogue_reader.start_dialogue(DIALOGUE_EPISODE_ONE.LINES)
 
 
 func _update_score() -> void:

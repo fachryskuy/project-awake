@@ -13,7 +13,7 @@ signal target_missed
 
 @export_group("Targets")
 @export var first_target_delay_seconds: float = 1.0
-@export var target_interval_seconds: float = 2.8
+@export var target_interval_seconds: float = 4.8
 @export var target_lifetime_seconds: float = 2.4
 @export var target_size: Vector2 = Vector2(96.0, 96.0)
 

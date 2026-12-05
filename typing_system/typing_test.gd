@@ -1,17 +1,15 @@
 extends Control
 
 const MAX_LOG_LINES := 5
+const DIALOGUE_EPISODE_ONE := preload("res://Script/dialogue_episode_01.gd")
 
 @onready var typing: TypingSystem = $TypingSystem
-@onready var scheduler: RequestScheduler = $RequestScheduler
-@onready var _request_grid: GridContainer = %RequestGrid
+@onready var _dialogue_grid: GridContainer = %DialogueGrid
 @onready var _state_label: Label = %StateLabel
 @onready var _signal_log: Label = %SignalLog
-@onready var _pause_button: Button = %PauseSchedulerButton
 @onready var _eye_drag_area: Control = %EyeDragArea
 
 var _log_lines: Array[String] = []
-var _scheduler_paused := false
 var _last_unhandled_key := ""
 var _drag_press_count := 0
 var _drag_motion_count := 0
@@ -21,24 +19,19 @@ var _last_logged_second := -1
 
 
 func _ready() -> void:
-	_build_request_buttons()
+	_build_dialogue_buttons()
 
-	typing.request_started.connect(_on_request_started)
-	typing.request_succeeded.connect(_on_request_succeeded)
-	typing.request_failed.connect(_on_request_failed)
+	typing.dialogue_started.connect(_on_dialogue_started)
+	typing.dialogue_succeeded.connect(_on_dialogue_succeeded)
+	typing.dialogue_failed.connect(_on_dialogue_failed)
 	typing.mistake_made.connect(_on_mistake_made)
 	typing.time_changed.connect(_on_time_changed)
 	typing.idle_entered.connect(_on_idle_entered)
 
-	scheduler.next_request_scheduled.connect(_on_next_request_scheduled)
-
-	%StartSchedulerButton.pressed.connect(_on_start_scheduler_pressed)
-	%StopSchedulerButton.pressed.connect(_on_stop_scheduler_pressed)
-	_pause_button.pressed.connect(_on_pause_scheduler_pressed)
 	%CancelButton.pressed.connect(_on_cancel_pressed)
 	_eye_drag_area.gui_input.connect(_on_eye_drag_area_gui_input)
 
-	_log("Scene ready: typing idle, scheduler stopped.")
+	_log("Scene ready: typing idle.")
 	_update_state_label()
 
 
@@ -53,88 +46,70 @@ func _unhandled_input(event: InputEvent) -> void:
 			_log("Escape reached _unhandled_input")
 
 
-func _build_request_buttons() -> void:
-	for index in range(FoodRequests.REQUESTS.size()):
-		var entry: Dictionary = FoodRequests.REQUESTS[index]
+func _build_dialogue_buttons() -> void:
+	for index in range(DIALOGUE_EPISODE_ONE.LINES.size()):
+		var entry: Dictionary = DIALOGUE_EPISODE_ONE.LINES[index]
+		if not bool(entry.get("player_input", false)):
+			continue
 		var button := Button.new()
-		button.text = "%d  %s" % [index, str(entry.get("text", ""))]
-		button.tooltip_text = str(entry.get("text", ""))
+		var text := _dialogue_text(entry)
+		button.text = "%d  %s" % [index, text]
+		button.tooltip_text = text
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(128, 28)
 		button.clip_text = true
-		button.pressed.connect(_on_request_button_pressed.bind(index))
-		_request_grid.add_child(button)
+		button.pressed.connect(_on_dialogue_button_pressed.bind(index))
+		_dialogue_grid.add_child(button)
+
+
+func _dialogue_text(entry: Dictionary) -> String:
+	var text := ""
+	for segment in entry.get("segments", []):
+		if segment is Dictionary:
+			text += str(segment.get("text", ""))
+	return text
 
 
 func _update_state_label() -> void:
-	var scheduler_text := "stopped"
-	if scheduler.is_running():
-		if scheduler.is_paused():
-			scheduler_text = "paused"
-		elif typing.is_active():
-			scheduler_text = "waiting for idle"
-		else:
-			scheduler_text = "random request %d in %.1fs" % [
-				scheduler.get_next_index(),
-				scheduler.get_time_until_next(),
-			]
-
 	var time_text := "-"
 	if typing.is_active():
 		time_text = "%.1f / %.1fs" % [_last_time_left, _last_time_total]
 
-	_state_label.text = "Typing: %s   Time: %s\nScheduler: %s   Success: %d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
+	_state_label.text = "Typing: %s   Time: %s\nScript lines: %d\nLast unhandled key: %s   Eye drags: %d press / %d motion" % [
 		typing.get_state_name(),
 		time_text,
-		scheduler_text,
-		scheduler.get_success_count(),
+		DIALOGUE_EPISODE_ONE.LINES.size(),
 		_last_unhandled_key if _last_unhandled_key != "" else "-",
 		_drag_press_count,
 		_drag_motion_count,
 	]
 
 
-func _on_request_button_pressed(index: int) -> void:
-	if not typing.start_request(index):
-		_log("start_request(%d) rejected (already active)" % index)
+func _on_dialogue_button_pressed(index: int) -> void:
+	var line: Dictionary = DIALOGUE_EPISODE_ONE.LINES[index]
+	if not typing.start_dialogue(index, str(line["speaker"]), _dialogue_text(line)):
+		_log("start_dialogue(%d) rejected (already active)" % index)
 
 
 func _on_cancel_pressed() -> void:
 	if typing.is_active():
-		typing.cancel_request()
-		_log("cancel_request()")
+		typing.cancel_dialogue()
+		_log("cancel_dialogue()")
 	else:
-		_log("cancel_request() ignored (already idle)")
+		_log("cancel_dialogue() ignored (already idle)")
 
 
-func _on_start_scheduler_pressed() -> void:
-	scheduler.start()
-	_log("scheduler.start()")
-
-
-func _on_stop_scheduler_pressed() -> void:
-	scheduler.stop()
-	_log("scheduler.stop()")
-
-
-func _on_pause_scheduler_pressed() -> void:
-	_scheduler_paused = not _scheduler_paused
-	scheduler.set_paused(_scheduler_paused)
-	_pause_button.text = "Resume Scheduler" if _scheduler_paused else "Pause Scheduler"
-	_log("scheduler.set_paused(%s)" % str(_scheduler_paused))
-
-
-func _on_request_started(index: int, text: String) -> void:
+func _on_dialogue_started(index: int, text: String) -> void:
 	_last_logged_second = -1
-	_log("request_started(%d, \"%s\")" % [index, text])
+	_log("dialogue_started(%d, \"%s\")" % [index, text])
 
 
-func _on_request_succeeded(index: int) -> void:
-	_log("request_succeeded(%d)" % index)
+func _on_dialogue_succeeded(index: int) -> void:
+	_log("dialogue_succeeded(%d)" % index)
 
 
-func _on_request_failed(index: int, reason: String) -> void:
-	_log("request_failed(%d, \"%s\")" % [index, reason])
+func _on_dialogue_failed(index: int, reason: String) -> void:
+	_log("dialogue_failed(%d, \"%s\")" % [index, reason])
 
 
 func _on_mistake_made(count: int, max_mistakes: int) -> void:
@@ -152,10 +127,6 @@ func _on_time_changed(time_left: float, time_total: float) -> void:
 
 func _on_idle_entered() -> void:
 	_log("idle_entered")
-
-
-func _on_next_request_scheduled(seconds: float, index: int) -> void:
-	_log("next_request_scheduled(%.1fs, %d)" % [seconds, index])
 
 
 func _on_eye_drag_area_gui_input(event: InputEvent) -> void:

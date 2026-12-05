@@ -49,6 +49,7 @@ signal choke_resolved(success: bool)
 var oxygen: float = 0.0
 var health: float = 0.0
 var drain_multiplier: float = 1.0
+var refill_multiplier: float = 1.0
 var running: bool = false
 
 var _phase: float = 0.0
@@ -159,6 +160,10 @@ func set_drain_multiplier(multiplier: float) -> void:
 	drain_multiplier = maxf(multiplier, 0.0)
 
 
+func set_refill_multiplier(multiplier: float) -> void:
+	refill_multiplier = maxf(multiplier, 0.0)
+
+
 func apply_damage(amount: float) -> void:
 	if not running or _health_depleted or amount <= 0.0:
 		return
@@ -225,7 +230,7 @@ func _drain_oxygen(delta: float) -> void:
 
 
 func _refill_oxygen(delta: float) -> void:
-	oxygen = minf(max_oxygen, oxygen + refill_per_second * delta)
+	oxygen = minf(max_oxygen, oxygen + refill_per_second * refill_multiplier * delta)
 	if oxygen > 0.0:
 		_depleted = false
 		_result_label.visible = false

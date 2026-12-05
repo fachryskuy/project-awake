@@ -11,6 +11,8 @@ const MAX_RED_TINT_ALPHA := 0.5
 
 var opening := 0.0
 var dryness := 0.0
+var dryness_multiplier := 1.0
+var recovery_multiplier := 1.0
 var _dragging := false
 var _dragging_upper_lid := true
 
@@ -27,8 +29,16 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	if is_open() and dryness < MAX_DRYNESS:
-		dryness = minf(dryness + DRYNESS_RATE * delta, MAX_DRYNESS)
+		dryness = minf(dryness + DRYNESS_RATE * dryness_multiplier * delta, MAX_DRYNESS)
 		queue_redraw()
+
+
+func set_dryness_multiplier(multiplier: float) -> void:
+	dryness_multiplier = maxf(multiplier, 0.0)
+
+
+func set_recovery_multiplier(multiplier: float) -> void:
+	recovery_multiplier = maxf(multiplier, 0.0)
 
 
 func get_dryness_ratio() -> float:

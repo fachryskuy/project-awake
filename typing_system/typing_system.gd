@@ -1,9 +1,9 @@
 class_name TypingSystem
 extends Control
 
-signal request_started(index: int, text: String)
-signal request_succeeded(index: int)
-signal request_failed(index: int, reason: String)
+signal dialogue_started(index: int, text: String)
+signal dialogue_succeeded(index: int)
+signal dialogue_failed(index: int, reason: String)
 signal mistake_made(count: int, max_mistakes: int)
 signal time_changed(time_left: float, time_total: float)
 signal idle_entered
@@ -22,7 +22,7 @@ const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 	set(value):
 		ui_position = value
 		if is_node_ready():
-			_panel.position = value
+			_dialogue_panel.position = value
 @export var fade_seconds: float = 0.15
 @export var result_display_seconds: float = 1.4
 
@@ -38,7 +38,8 @@ var _fade_tween: Tween
 var _flash_tween: Tween
 var _fill_style: StyleBoxFlat
 
-@onready var _panel: PanelContainer = %RequestPanel
+@onready var _dialogue_panel: PanelContainer = %PlayerDialoguePanel
+@onready var _title_label: Label = %Title
 @onready var _time_bar: ProgressBar = %TimeBar
 @onready var _time_label: Label = %TimeLabel
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
@@ -48,9 +49,9 @@ var _fill_style: StyleBoxFlat
 
 
 func _ready() -> void:
-	_panel.position = ui_position
-	_panel.visible = false
-	_panel.modulate.a = 0.0
+	_dialogue_panel.position = ui_position
+	_dialogue_panel.visible = false
+	_dialogue_panel.modulate.a = 0.0
 	_screen_flash.modulate.a = 0.0
 	_result_label.text = ""
 	_time_label.text = ""
@@ -63,23 +64,26 @@ func _ready() -> void:
 		_time_bar.add_theme_stylebox_override("fill", _fill_style)
 
 
-func start_request(index: int) -> bool:
+func start_dialogue(
+	index: int,
+	speaker: String,
+	text: String,
+	time_override: float = 0.0
+) -> bool:
 	if _state != State.IDLE:
 		return false
-	if index < 0 or index >= FoodRequests.REQUESTS.size():
-		push_error("TypingSystem: invalid request index %d" % index)
+	if index < 0:
+		push_error("TypingSystem: invalid dialogue index %d" % index)
 		return false
-
-	var entry: Dictionary = FoodRequests.REQUESTS[index]
-	var text := str(entry.get("text", ""))
 	if text.is_empty():
-		push_error("TypingSystem: request %d has empty text" % index)
+		push_error("TypingSystem: dialogue %d has empty text" % index)
 		return false
 
-	return _begin_request(index, text, float(entry.get("time_override", 0.0)))
+	_title_label.text = speaker
+	return _begin_dialogue(index, text, time_override)
 
 
-func _begin_request(index: int, text: String, time_override: float) -> bool:
+func _begin_dialogue(index: int, text: String, time_override: float) -> bool:
 	_kill_fade()
 	_index = index
 	_text = text
@@ -95,20 +99,20 @@ func _begin_request(index: int, text: String, time_override: float) -> bool:
 		HORIZONTAL_ALIGNMENT_LEFT if randf() < 0.5 else HORIZONTAL_ALIGNMENT_RIGHT
 	)
 
-	_panel.position = _random_panel_position()
-	_panel.visible = true
-	_panel.modulate.a = 0.0
+	_dialogue_panel.position = _random_panel_position()
+	_dialogue_panel.visible = true
+	_dialogue_panel.modulate.a = 0.0
 	_result_label.text = ""
 	_update_ui()
 	_emit_time()
 	set_process(true)
 	_fade_in()
 
-	request_started.emit(_index, _text)
+	dialogue_started.emit(_index, _text)
 	return true
 
 
-func cancel_request() -> void:
+func cancel_dialogue() -> void:
 	if _state == State.IDLE:
 		return
 	_hide_and_idle()
@@ -206,15 +210,15 @@ func _finish(success: bool, reason: String) -> void:
 	_update_time_ui()
 
 	if success:
-		_result_label.text = "ORDER SENT!"
+		_result_label.text = "DIALOGUE SENT!"
 		_result_label.add_theme_color_override("font_color", Color("#34d399"))
 		_flash(Color("#34d399"), 0.12)
-		request_succeeded.emit(_index)
+		dialogue_succeeded.emit(_index)
 	else:
 		_result_label.text = "FAILED: " + _reason_text(reason)
 		_result_label.add_theme_color_override("font_color", Color("#f87171"))
 		_flash(Color("#f87171"), 0.16)
-		request_failed.emit(_index, reason)
+		dialogue_failed.emit(_index, reason)
 
 	if _result_left <= 0.0:
 		_hide_and_idle()
@@ -234,8 +238,8 @@ func _hide_and_idle() -> void:
 	_state = State.IDLE
 	set_process(false)
 	_kill_fade()
-	_panel.visible = false
-	_panel.modulate.a = 0.0
+	_dialogue_panel.visible = false
+	_dialogue_panel.modulate.a = 0.0
 	_result_label.text = ""
 	_index = -1
 	_text = ""
@@ -281,7 +285,7 @@ func _display_chars(value: String) -> String:
 
 
 func _random_panel_position() -> Vector2:
-	var max_position := get_viewport_rect().size - _panel.size
+	var max_position := get_viewport_rect().size - _dialogue_panel.size
 	return Vector2(
 		randf_range(0.0, maxf(max_position.x, 0.0)),
 		randf_range(0.0, maxf(max_position.y, 0.0))
@@ -301,10 +305,10 @@ func _emit_time() -> void:
 
 func _fade_in() -> void:
 	if fade_seconds <= 0.0:
-		_panel.modulate.a = 1.0
+		_dialogue_panel.modulate.a = 1.0
 		return
 	_fade_tween = create_tween()
-	_fade_tween.tween_property(_panel, "modulate:a", 1.0, fade_seconds)
+	_fade_tween.tween_property(_dialogue_panel, "modulate:a", 1.0, fade_seconds)
 
 
 func _kill_fade() -> void:

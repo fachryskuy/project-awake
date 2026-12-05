@@ -19,6 +19,11 @@ run/main_scene="uid://bfj2jlvaya837"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://assets/icons/icon.svg"
 
+[autoload]
+
+GameManager="*res://Script/GameManager.gd"
+SaveManager="*res://Script/SaveManager.gd"
+
 [layer_names]
 
 2d_physics/layer_1="mouth"

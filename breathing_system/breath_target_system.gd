@@ -72,6 +72,27 @@ func apply_damage(amount: float) -> void:
 		health_depleted.emit()
 
 
+func get_save_state() -> Dictionary:
+	return {
+		"health": health,
+		"depleted": _health_depleted,
+	}
+
+
+func restore_save_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	health = clampf(float(state.get("health", starting_health)), 0.0, max_health)
+	_health_depleted = bool(state.get("depleted", health <= 0.0))
+	running = not _health_depleted
+	_target_active = false
+	_update_health_ui()
+	_update_target_visibility()
+	health_changed.emit(health)
+	if _health_depleted:
+		health_depleted.emit()
+
+
 func _process(delta: float) -> void:
 	if not running:
 		return

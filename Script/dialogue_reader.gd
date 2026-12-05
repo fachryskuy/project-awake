@@ -7,6 +7,7 @@ const DEFAULT_CHARACTERS_PER_SECOND := 2.0
 
 @onready var _speaker_label: Label = $Name
 @onready var _text_label: Label = $DialogueText
+@onready var _player_typing: TypingSystem = $"../TypingSystem"
 
 var _lines: Array[Dictionary] = []
 var _line_index := -1
@@ -18,11 +19,15 @@ var _pause_remaining := -1.0
 var _is_active := false
 var _is_typing := false
 var _is_closing := false
+var _player_input_pending := false
+var _player_input_succeeded := false
 var _tween: Tween
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_update_pivot)
+	_player_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
+	_player_typing.idle_entered.connect(_on_player_dialogue_idle)
 	_update_pivot()
 
 
@@ -32,6 +37,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_active or not event.is_action_pressed("ui_accept"):
+		return
+	if _player_input_pending:
+		get_viewport().set_input_as_handled()
 		return
 	if _is_closing:
 		get_viewport().set_input_as_handled()
@@ -81,11 +89,59 @@ func _validate_lines(lines: Array[Dictionary]) -> bool:
 
 func _show_current_line() -> void:
 	var line: Dictionary = _lines[_line_index]
+	if bool(line.get("player_input", false)):
+		_start_player_input(line)
+		return
+
 	var segments: Array[Dictionary] = []
 	for raw_segment in line["segments"]:
 		var segment: Dictionary = raw_segment
 		segments.append(segment)
 	_show_segments(segments, String(line["speaker"]))
+
+
+func _start_player_input(line: Dictionary) -> void:
+	var text := ""
+	for segment in line["segments"]:
+		if segment is Dictionary:
+			text += str(segment.get("text", ""))
+	if text.is_empty():
+		push_error("DialogueReader: player input line %d has empty text." % _line_index)
+		return
+
+	hide()
+	_is_typing = false
+	_player_input_pending = true
+	_player_input_succeeded = false
+	var started := _player_typing.start_dialogue(
+		_line_index,
+		str(line["speaker"]),
+		text,
+		float(line.get("time_override", 0.0))
+	)
+	if not started:
+		_player_input_pending = false
+		push_error("DialogueReader: could not start player input for line %d." % _line_index)
+
+
+func _on_player_dialogue_succeeded(_index: int) -> void:
+	if _player_input_pending:
+		_player_input_succeeded = true
+
+
+func _on_player_dialogue_idle() -> void:
+	if not _player_input_pending:
+		return
+	if not _player_input_succeeded:
+		_start_player_input(_lines[_line_index])
+		return
+
+	_player_input_pending = false
+	_line_index += 1
+	if _line_index < _lines.size():
+		_show_current_line()
+	else:
+		_close_dialogue()
 
 
 func _show_segments(segments: Array[Dictionary], speaker: String) -> void:
@@ -104,6 +160,10 @@ func _show_segments(segments: Array[Dictionary], speaker: String) -> void:
 	_pause_remaining = -1.0
 	_is_typing = not _segments.is_empty()
 
+	_show_box()
+
+
+func _show_box() -> void:
 	if _tween != null and _tween.is_running():
 		_tween.kill()
 	if not visible:
@@ -176,6 +236,10 @@ func _advance() -> void:
 		_show_current_line()
 		return
 
+	_close_dialogue()
+
+
+func _close_dialogue() -> void:
 	if _tween != null and _tween.is_running():
 		_tween.kill()
 	_is_closing = true
@@ -189,6 +253,7 @@ func _on_close_finished() -> void:
 	hide()
 	_is_active = false
 	_is_closing = false
+	_player_input_pending = false
 	_lines.clear()
 	_segments.clear()
 	dialogue_finished.emit()

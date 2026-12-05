@@ -5,11 +5,11 @@
 [ext_resource type="Script" uid="uid://bdm1aqeh3rfkf" path="res://Script/eye_mechanic.gd" id="2_eye"]
 [ext_resource type="PackedScene" path="res://breathing_system/CompactBreathingHUD.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
-[ext_resource type="PackedScene" path="res://typing_system/RequestScheduler.tscn" id="5_scheduler"]
 [ext_resource type="Texture2D" uid="uid://52dljokl257e" path="res://assets/ui/TextBox_Awake (1).png" id="6_dialogue_texture"]
 [ext_resource type="FontFile" uid="uid://djydrdbyj3svk" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="8_c2iwn"]
 [ext_resource type="FontFile" uid="uid://drga7ie768jr7" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="9_3pt4j"]
 [ext_resource type="Script" path="res://Script/dialogue_reader.gd" id="10_dialogue_reader"]
+[ext_resource type="Script" uid="uid://be6jpfps8a0fs" path="res://Script/DifficultyDirector.gd" id="11_difficulty"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_ow1sv"]
 font = ExtResource("8_c2iwn")
@@ -52,6 +52,7 @@ texture = ExtResource("2_2wwxx")
 
 [node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
 layout_mode = 1
+z_index = -1
 
 [node name="EyeSplit" type="HBoxContainer" parent="." unique_id=301077454]
 layout_mode = 1
@@ -102,7 +103,8 @@ offset_right = 136.0
 offset_bottom = 42.0
 text = "EAT"
 
-[node name="RequestScheduler" parent="." unique_id=1302627851 instance=ExtResource("5_scheduler")]
+[node name="DifficultyDirector" type="Node" parent="."]
+script = ExtResource("11_difficulty")
 
 [node name="GameOverOverlay" type="Control" parent="." unique_id=1479979309]
 unique_name_in_owner = true

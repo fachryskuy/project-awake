@@ -7,9 +7,11 @@ const DEFAULT_CHARACTERS_PER_SECOND := 2.0
 
 @onready var _speaker_label: Label = $Name
 @onready var _text_label: Label = $DialogueText
+@onready var _character_portrait: TextureRect = $CharacterPortrait
 @onready var _player_typing: TypingSystem = $"../TypingSystem"
 
 var _lines: Array[Dictionary] = []
+var _portrait_texture: Texture2D
 var _line_index := -1
 var _segments: Array[Dictionary] = []
 var _segment_index := 0
@@ -49,7 +51,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func start_dialogue(lines: Array[Dictionary]) -> bool:
+func start_dialogue(lines: Array[Dictionary], portrait: Texture2D = null) -> bool:
 	if _is_active:
 		return false
 	if lines.is_empty():
@@ -61,6 +63,7 @@ func start_dialogue(lines: Array[Dictionary]) -> bool:
 	_lines.clear()
 	for line in lines:
 		_lines.append(line.duplicate(true))
+	_portrait_texture = portrait
 	_line_index = 0
 	_is_closing = false
 	_is_active = true
@@ -153,6 +156,8 @@ func _show_segments(segments: Array[Dictionary], speaker: String) -> void:
 	_text_label.text = full_text
 	_text_label.visible_characters = 0
 	_speaker_label.text = speaker
+	_character_portrait.texture = _portrait_texture
+	_character_portrait.visible = _portrait_texture != null
 	_segment_index = 0
 	_segment_character_index = 0
 	_character_time = 0.0

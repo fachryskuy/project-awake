@@ -55,6 +55,9 @@ position = Vector2(577.3486, 320.68573)
 scale = Vector2(1.1, 1.1)
 texture = ExtResource("2_2wwxx")
 
+[node name="LevelCharacter" type="Sprite2D" parent="Background(PlaceHolder)" unique_id=448236474]
+z_index = 1
+
 [node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
 z_index = -1
 layout_mode = 1
@@ -191,6 +194,20 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("6_dialogue_texture")
+stretch_mode = 5
+
+[node name="CharacterPortrait" type="TextureRect" parent="DialogueBox" unique_id=467709393]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.058
+anchor_top = 0.658
+anchor_right = 0.11
+anchor_bottom = 0.752
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
 stretch_mode = 5
 
 [node name="DialogueText" type="Label" parent="DialogueBox" unique_id=1910682158]

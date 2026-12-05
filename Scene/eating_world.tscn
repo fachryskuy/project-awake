@@ -1,7 +1,26 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://Script/eating_world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://Scene/eating_character.tscn" id="2_character"]
+
+[sub_resource type="StyleBoxFlat" id="StomachBackground"]
+bg_color = Color(0.055, 0.07, 0.1, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.48, 0.56, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="StomachFill"]
+bg_color = Color(0.91, 0.31, 0.4, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [node name="EatingWorld" type="Node2D"]
 process_mode = 3
@@ -13,12 +32,17 @@ position = Vector2(60, 6)
 [node name="SpawnPoint" type="Marker2D" parent="."]
 position = Vector2(152, 178)
 
-[node name="HungryBar" type="ProgressBar" parent="."]
+[node name="StomachBar" type="ProgressBar" parent="."]
+custom_minimum_size = Vector2(300, 36)
 offset_left = 37.0
 offset_top = 19.0
-offset_right = 260.0
-offset_bottom = 52.0
+offset_right = 337.0
+offset_bottom = 55.0
 max_value = 100.0
 value = 0.0
 show_percentage = true
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/background = SubResource("StomachBackground")
+theme_override_styles/fill = SubResource("StomachFill")
 

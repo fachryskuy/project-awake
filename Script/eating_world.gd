@@ -1,8 +1,11 @@
+class_name EatingWorld
 extends Node2D
+
+signal stomach_progress_changed(value: float)
 
 const RESPAWN_DELAY_SECONDS := 1.0
 
-@onready var _hungry_bar: ProgressBar = $HungryBar
+@onready var _stomach_bar: ProgressBar = $StomachBar
 @onready var _spawn_point: Marker2D = $SpawnPoint
 @onready var _throat_area: Area2D = $Rahmat/ThroatArea
 @onready var _jaw: EatingJaw = $Rahmat/Jaw
@@ -22,6 +25,10 @@ func _ready() -> void:
 	_create_world_boundaries()
 	get_viewport().size_changed.connect(_update_world_boundaries)
 	_spawn_food()
+
+
+func set_stomach_progress(value: float) -> void:
+	_stomach_bar.value = clampf(value, 0.0, _stomach_bar.max_value)
 
 
 func _input(event: InputEvent) -> void:
@@ -49,7 +56,6 @@ func _process(_delta: float) -> void:
 	for crumb_node in get_tree().get_nodes_in_group("crumb"):
 		if crumb_node is EatingCrumb and _point_inside_area(_throat_area, crumb_node.global_position):
 			crumb_node.get_parent().queue_free()
-			_on_swallowed(1.0)
 
 
 func _begin_drag(mouse_position: Vector2) -> void:
@@ -101,13 +107,14 @@ func _point_inside_area(area: Area2D, point: Vector2) -> bool:
 
 
 func _spawn_food() -> void:
-	if _is_exiting:
+	if _is_exiting or _stomach_bar.value >= _stomach_bar.max_value:
 		return
 
 	var food_scene: PackedScene = preload("res://Scene/eating_food.tscn")
 	var food := food_scene.instantiate() as Node2D
 	var food_body := food.get_node("RigidBody2D") as EatingFood
 	food_body.drag_right_limit = _get_food_drag_right_limit(food_body)
+	food_body.chewed.connect(_on_food_chewed)
 	food.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(food)
 	food.global_position = _spawn_point.global_position
@@ -186,8 +193,11 @@ func _on_food_gone() -> void:
 	_spawn_food()
 
 
-func _on_swallowed(amount: float) -> void:
-	_hungry_bar.value = minf(_hungry_bar.value + amount, _hungry_bar.max_value)
+func _on_food_chewed(amount: float) -> void:
+	var previous_value := _stomach_bar.value
+	_stomach_bar.value = minf(previous_value + amount, _stomach_bar.max_value)
+	if _stomach_bar.value != previous_value:
+		stomach_progress_changed.emit(_stomach_bar.value)
 
 
 func _exit_tree() -> void:

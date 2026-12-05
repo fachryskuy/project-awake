@@ -3,7 +3,7 @@ extends Node
 ## Owns all persisted campaign and profile data in a single-campaign autosave layout.
 ## Gameplay nodes serialise their state into Script/main.gd, which hands a snapshot to save_run().
 
-const CURRENT_SAVE_VERSION := 1
+const CURRENT_SAVE_VERSION := 2
 const CURRENT_PROFILE_VERSION := 1
 const DEFAULT_STORAGE_ROOT := "user://project_awake"
 const PROFILE_FILE_NAME := "profile.json"
@@ -34,7 +34,7 @@ func _ready() -> void:
 	_game_manager = get_node_or_null("/root/GameManager")
 	_ensure_storage_root()
 	_load_profile()
-	# Required so a window close can flush the active run before quitting.
+	# Only gameplay scenes with autosave_now() opt into saving on window close.
 	get_tree().auto_accept_quit = false
 
 
@@ -208,7 +208,14 @@ func prepare_continue() -> Dictionary:
 		return _fail(error)
 
 	var data: Dictionary = result.get("data", {})
-	var mode := "resume" if _is_run_active(data.get("run", {})) else "new_run"
+	var run: Dictionary = data.get("run", {})
+	var gameplay: Dictionary = run.get("gameplay_state", {})
+	var has_level_checkpoint := gameplay.has("current_level")
+	var mode := (
+		"resume"
+		if _is_run_active(run) and has_level_checkpoint
+		else "new_run"
+	)
 	if mode == "new_run":
 		_reset_run_for_new_run(data)
 	data["last_saved_at"] = _now()
@@ -314,11 +321,73 @@ func save_campaign() -> bool:
 
 
 func finish_run(run_snapshot: Dictionary) -> bool:
+	return _finalize_run(run_snapshot, RUN_GAME_OVER)
+
+
+func complete_run(run_snapshot: Dictionary) -> bool:
+	return _finalize_run(run_snapshot, RUN_COMPLETED)
+
+
+func complete_level(
+	run_snapshot: Dictionary,
+	completed_level: int,
+	next_level: int
+) -> bool:
+	if _active_campaign_data.is_empty():
+		last_error = "No active campaign to save."
+		end_run_session()
+		return false
+	if completed_level < 1 or next_level < 0:
+		last_error = "Invalid level checkpoint."
+		return false
+	if next_level > 0 and next_level <= completed_level:
+		last_error = "The next level must be higher than the completed level."
+		return false
+
+	var completed_run := run_snapshot.duplicate(true)
+	completed_run["status"] = RUN_COMPLETED if next_level == 0 else RUN_ACTIVE
+	_active_campaign_data["run"] = completed_run
+	_update_campaign_bests(_active_campaign_data)
+	_update_profile_bests(completed_run)
+
+	var campaign: Dictionary = (
+		_active_campaign_data.get("campaign", {}) as Dictionary
+	).duplicate(true)
+	campaign["highest_completed_level"] = maxi(
+		_as_int(campaign.get("highest_completed_level", 0), 0),
+		completed_level
+	)
+	campaign["current_level"] = next_level if next_level > 0 else 1
+	_active_campaign_data["campaign"] = campaign
+
+	if next_level > 0:
+		var next_run := _default_run()
+		var next_gameplay: Dictionary = next_run.get("gameplay_state", {})
+		next_gameplay["current_level"] = next_level
+		next_run["gameplay_state"] = next_gameplay
+		_active_campaign_data["run"] = next_run
+		_active_campaign_data["campaign_status"] = RUN_ACTIVE
+	else:
+		_active_campaign_data["campaign_status"] = RUN_COMPLETED
+
+	_active_campaign_data["last_saved_at"] = _now()
+	if not _write_campaign(_active_campaign_data):
+		end_run_session()
+		return false
+
+	_write_profile()
+	save_count += 1
+	last_error = ""
+	end_run_session()
+	return true
+
+
+func _finalize_run(run_snapshot: Dictionary, final_status: String) -> bool:
 	if _active_campaign_data.is_empty():
 		end_run_session()
 		return false
 	var snapshot := run_snapshot.duplicate(true)
-	snapshot["status"] = RUN_GAME_OVER
+	snapshot["status"] = final_status
 	var saved := save_run(snapshot)
 	end_run_session()
 	return saved
@@ -484,6 +553,8 @@ func _default_campaign_save(difficulty: String) -> Dictionary:
 func _default_campaign(difficulty: String) -> Dictionary:
 	return {
 		"base_difficulty": difficulty,
+		"current_level": 1,
+		"highest_completed_level": 0,
 		"story_progress": {},
 		"story_flags": {},
 		"dialogue_choices": {},
@@ -508,6 +579,7 @@ func _default_run() -> Dictionary:
 			"eyes": [],
 			"typing": {},
 			"scheduler": {},
+			"current_level": 1,
 		},
 	}
 
@@ -582,6 +654,11 @@ func _validate_campaign_data(value: Variant) -> Dictionary:
 
 func _sanitize_campaign(value: Dictionary) -> Dictionary:
 	var campaign: Dictionary = value.duplicate(true)
+	campaign["current_level"] = maxi(_as_int(campaign.get("current_level", 1), 1), 1)
+	campaign["highest_completed_level"] = maxi(
+		_as_int(campaign.get("highest_completed_level", 0), 0),
+		0
+	)
 	for key in ["story_progress", "story_flags", "dialogue_choices"]:
 		if typeof(campaign.get(key)) != TYPE_DICTIONARY:
 			campaign[key] = {}
@@ -607,6 +684,10 @@ func _sanitize_run(value: Dictionary) -> Dictionary:
 		run["adaptive_difficulty_state"] = {}
 	if not run.has("gameplay_state") or typeof(run.get("gameplay_state")) != TYPE_DICTIONARY:
 		run["gameplay_state"] = {}
+	var gameplay: Dictionary = run.get("gameplay_state", {})
+	if gameplay.has("current_level"):
+		gameplay["current_level"] = maxi(_as_int(gameplay.get("current_level", 1), 1), 1)
+	run["gameplay_state"] = gameplay
 	if str(run.get("status", "")) == RUN_ACTIVE and float(run.get("hp", 0.0)) <= 0.0:
 		run["status"] = RUN_GAME_OVER
 	return run
@@ -687,7 +768,26 @@ func _migrate_campaign_data(data: Dictionary, from_version: int) -> Dictionary:
 	var version := from_version
 	while version < CURRENT_SAVE_VERSION:
 		match version:
-			# Add explicit migration steps here when CURRENT_SAVE_VERSION increases.
+			1:
+				if typeof(migrated.get("campaign")) != TYPE_DICTIONARY:
+					return _invalid("Missing campaign data.")
+				var campaign: Dictionary = migrated.get("campaign", {})
+				var old_run: Dictionary = {}
+				if typeof(migrated.get("run")) == TYPE_DICTIONARY:
+					old_run = migrated.get("run", {})
+				var had_completed_level_one := (
+					str(old_run.get("status", "")) == RUN_COMPLETED
+				)
+				var checkpoint_level := 2 if had_completed_level_one else 1
+				campaign["current_level"] = checkpoint_level
+				campaign["highest_completed_level"] = 1 if had_completed_level_one else 0
+				migrated["campaign"] = campaign
+				var checkpoint_run := _default_run()
+				var gameplay: Dictionary = checkpoint_run.get("gameplay_state", {})
+				gameplay["current_level"] = checkpoint_level
+				checkpoint_run["gameplay_state"] = gameplay
+				migrated["run"] = checkpoint_run
+				migrated["campaign_status"] = RUN_ACTIVE
 			_:
 				return _invalid("No migration path from save version %d." % version)
 		version += 1
@@ -968,7 +1068,13 @@ func _is_run_active(run: Dictionary) -> bool:
 
 
 func _reset_run_for_new_run(data: Dictionary) -> void:
-	data["run"] = _default_run()
+	var campaign: Dictionary = data.get("campaign", {})
+	var current_level := maxi(_as_int(campaign.get("current_level", 1), 1), 1)
+	var run := _default_run()
+	var gameplay: Dictionary = run.get("gameplay_state", {})
+	gameplay["current_level"] = current_level
+	run["gameplay_state"] = gameplay
+	data["run"] = run
 	var statistics: Dictionary = data.get("statistics", _default_statistics())
 	statistics["total_runs"] = _as_int(statistics.get("total_runs", 0), 0) + 1
 	data["statistics"] = statistics

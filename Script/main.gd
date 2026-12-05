@@ -5,29 +5,38 @@ const DRY_EYE_DAMAGE_PER_SECOND := 5.0
 const DRYNESS_DAMAGE_THRESHOLD := 0.5
 const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
-const AUTOSAVE_INTERVAL_SECONDS := 60.0
 const MENU_SCENE := "res://Scene/main_menu.tscn"
 const EATING_SCREEN_SCENE := preload("res://Scene/eating_screen.tscn")
-const DIALOGUE_EPISODE_ONE := preload("res://Script/dialogue_episode_01.gd")
+const LEVEL_DEFINITIONS := [
+	preload("res://Script/dialogue_episode_01.gd"),
+	preload("res://Script/dialogue_episode_02.gd"),
+]
 
 @onready var _breathing: BreathTargetSystem = $BreathingHUD
 @onready var _typing: TypingSystem = $TypingSystem
 @onready var _difficulty: DifficultyDirector = $DifficultyDirector
 @onready var _game_over: Control = %GameOverOverlay
+@onready var _game_over_title: Label = $GameOverOverlay/CenterContainer/VBox/Title
 @onready var _game_over_score: Label = %GameOverScoreLabel
 @onready var _score_label: Label = %ScoreLabel
 @onready var _dialogue_reader: DialogueReader = %DialogueBox
 @onready var _background: Sprite2D = $"Background(PlaceHolder)"
+@onready var _level_character: Sprite2D = $"Background(PlaceHolder)/LevelCharacter"
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
 @onready var _right_eye: EyeMechanic = $EyeSplit/RightEye
 @onready var _eat_button: Button = $EatButton
+@onready var _next_level_button: Button = $GameOverOverlay/CenterContainer/VBox/RetryButton
 @onready var _game_music: AudioStreamPlayer = $InGameMusic
 
 var _background_origin: Vector2
 var _score := 0
 var _score_time_accumulator := 0.0
-var _eating_screen: Control
-var _autosave_timer := 0.0
+var _current_level := 1
+var _level_definition: LevelDefinition
+var _stomach_progress := 0.0
+var _dialogue_finished := false
+var _level_completed := false
+var _eating_screen: EatingScreen
 
 
 func _ready() -> void:
@@ -39,13 +48,15 @@ func _ready() -> void:
 	_breathing.health_depleted.connect(_on_health_depleted)
 	_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
 	_typing.dialogue_failed.connect(_on_player_dialogue_failed)
+	_dialogue_reader.dialogue_finished.connect(_on_dialogue_finished)
 	_update_score()
 
 	var start_context := SaveManager.consume_start_context()
 	var difficulty_id := GameManager.selected_difficulty
 	var saved_data: Dictionary = start_context.get("data", {})
+	var campaign: Dictionary = saved_data.get("campaign", {})
+	_current_level = int(campaign.get("current_level", 1))
 	if not saved_data.is_empty():
-		var campaign: Dictionary = saved_data.get("campaign", {})
 		difficulty_id = str(campaign.get("base_difficulty", difficulty_id))
 	GameManager.set_selected_difficulty(difficulty_id)
 	GameManager.start_game()
@@ -55,14 +66,21 @@ func _ready() -> void:
 
 	if str(start_context.get("mode", "")) == "resume":
 		_restore_run(saved_data)
+	if LEVEL_DEFINITIONS.is_empty():
+		push_error("Main: no level definitions are registered.")
+		return
+	_current_level = clampi(_current_level, 1, LEVEL_DEFINITIONS.size())
+	_level_definition = LEVEL_DEFINITIONS[_current_level - 1].new() as LevelDefinition
+	if _level_definition == null:
+		push_error("Main: level %d does not extend LevelDefinition." % _current_level)
+		return
+	_level_character.texture = _level_definition.get_character_art()
+	_level_character.visible = _level_character.texture != null
 	SaveManager.begin_run_session()
-	autosave_now()
-	_start_episode_dialogue()
-
-
-func _exit_tree() -> void:
-	if SaveManager.is_run_session_active() and not _game_over.visible:
-		autosave_now()
+	if _dialogue_finished:
+		_try_complete_level()
+	else:
+		_start_level_dialogue()
 
 
 func _start_game_music() -> void:
@@ -75,12 +93,6 @@ func _start_game_music() -> void:
 
 
 func _process(delta: float) -> void:
-	if SaveManager.is_run_session_active():
-		_autosave_timer += delta
-		if _autosave_timer >= AUTOSAVE_INTERVAL_SECONDS:
-			_autosave_timer = 0.0
-			autosave_now()
-
 	_score_time_accumulator += delta
 	var elapsed_seconds := int(_score_time_accumulator)
 	if elapsed_seconds > 0:
@@ -126,7 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.keycode == KEY_F12:
-		_start_episode_dialogue()
+		_start_level_dialogue()
 		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
@@ -134,18 +146,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open_eating_screen() -> void:
-	if _game_over.visible or _eating_screen != null:
+	if _game_over.visible or _eating_screen != null or _stomach_progress >= 100.0:
 		return
 
-	var screen := EATING_SCREEN_SCENE.instantiate() as Control
+	var screen := EATING_SCREEN_SCENE.instantiate() as EatingScreen
 	screen.process_mode = Node.PROCESS_MODE_ALWAYS
-	screen.connect("return_to_game", _on_eating_screen_returned)
+	screen.return_to_game.connect(_on_eating_screen_returned)
+	screen.stomach_progress_changed.connect(_on_stomach_progress_changed)
 	_eating_screen = screen
 	_dialogue_reader.set_process_unhandled_input(false)
 	_typing.set_process_unhandled_key_input(false)
 	if _typing.is_active():
 		_typing.set_process(false)
 	add_child(screen)
+	screen.set_stomach_progress(_stomach_progress)
 
 
 func _on_eating_screen_returned() -> void:
@@ -160,7 +174,69 @@ func _on_eating_screen_returned() -> void:
 		_typing.set_process(true)
 	if _game_over.visible:
 		get_tree().paused = true
-	autosave_now()
+		return
+	_try_complete_level()
+
+
+func _on_stomach_progress_changed(value: float) -> void:
+	_stomach_progress = clampf(value, 0.0, 100.0)
+	if _stomach_progress >= 100.0 and _eating_screen != null:
+		_eating_screen.close_screen()
+	else:
+		_try_complete_level()
+
+
+func _on_dialogue_finished() -> void:
+	_dialogue_finished = true
+	_try_complete_level()
+
+
+func _try_complete_level() -> void:
+	if (
+		_level_completed
+		or _game_over.visible
+		or not _dialogue_finished
+		or _stomach_progress < 100.0
+	):
+		return
+	if _eating_screen != null:
+		_eating_screen.close_screen()
+		return
+	_complete_level()
+
+
+func _complete_level() -> void:
+	if _level_completed or _game_over.visible:
+		return
+	_level_completed = true
+	_breathing.visible = false
+	var has_next_level := _current_level < LEVEL_DEFINITIONS.size()
+	var next_level := _current_level + 1 if has_next_level else 0
+	var saved := SaveManager.complete_level(
+		_build_run_snapshot(),
+		_current_level,
+		next_level
+	)
+	var title_color := Color(0.35, 0.9, 0.62, 1.0)
+	if not saved:
+		_game_over_title.text = "SAVE FAILED"
+		title_color = Color(0.976, 0.443, 0.443, 1.0)
+		_next_level_button.hide()
+		push_error("Main: could not save level completion: %s" % SaveManager.last_error)
+	else:
+		_game_over_title.text = (
+			"GAME COMPLETE!"
+			if not has_next_level
+			else "%s COMPLETE!" % _level_definition.get_level_name().to_upper()
+		)
+		if has_next_level:
+			_next_level_button.text = "NEXT LEVEL"
+		else:
+			_next_level_button.hide()
+	_game_over_title.add_theme_color_override("font_color", title_color)
+	_game_over.visible = true
+	_update_score()
+	GameManager.game_over()
 
 
 func _input(event: InputEvent) -> void:
@@ -198,8 +274,11 @@ func _on_player_dialogue_failed(_index: int, _reason: String) -> void:
 	SaveManager.record_dialogue_outcome(false)
 
 
-func _start_episode_dialogue() -> void:
-	_dialogue_reader.start_dialogue(DIALOGUE_EPISODE_ONE.LINES)
+func _start_level_dialogue() -> void:
+	_dialogue_reader.start_dialogue(
+		_level_definition.get_dialogue_lines(),
+		_level_definition.get_character_portrait()
+	)
 
 
 func _update_score() -> void:
@@ -211,16 +290,26 @@ func _on_health_depleted() -> void:
 	_breathing.visible = false
 	_update_score()
 	_game_over.visible = true
-	var snapshot := _build_run_snapshot()
-	snapshot["status"] = SaveManager.RUN_GAME_OVER
-	SaveManager.finish_run(snapshot)
+	SaveManager.end_run_session()
 	if _eating_screen == null:
 		get_tree().paused = true
 
 
 func _on_retry_pressed() -> void:
+	if _level_completed:
+		_start_next_level()
+		return
 	get_tree().paused = false
 	SaveManager.prepare_retry()
+	get_tree().reload_current_scene()
+
+
+func _start_next_level() -> void:
+	var result := SaveManager.prepare_continue()
+	if not bool(result.get("ok", false)):
+		push_error("Main: could not load the next level: %s" % result.get("error", "unknown error"))
+		return
+	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
@@ -245,9 +334,12 @@ func _build_run_snapshot() -> Dictionary:
 		"survival_time": _difficulty.get_survival_time(),
 		"adaptive_difficulty_state": _difficulty.get_save_state(),
 		"gameplay_state": {
+			"current_level": _current_level,
 			"score_time_accumulator": _score_time_accumulator,
 			"health": _breathing.health,
 			"eyes": [_left_eye.get_dryness_ratio(), _right_eye.get_dryness_ratio()],
+			"stomach_progress": _stomach_progress,
+			"dialogue_finished": _dialogue_finished,
 		},
 	}
 
@@ -258,7 +350,10 @@ func _restore_run(data: Dictionary) -> void:
 		return
 	var gameplay: Dictionary = run.get("gameplay_state", {})
 	_score = maxi(int(run.get("score", 0)), 0)
+	_current_level = int(gameplay.get("current_level", _current_level))
 	_score_time_accumulator = maxf(float(gameplay.get("score_time_accumulator", 0.0)), 0.0)
+	_stomach_progress = clampf(float(gameplay.get("stomach_progress", 0.0)), 0.0, 100.0)
+	_dialogue_finished = bool(gameplay.get("dialogue_finished", false))
 	_difficulty.restore_save_state(run.get("adaptive_difficulty_state", {}))
 	var health := float(gameplay.get("health", run.get("hp", _breathing.health)))
 	if is_instance_valid(_breathing):
@@ -271,15 +366,8 @@ func _restore_run(data: Dictionary) -> void:
 	_update_score()
 
 
-func autosave_now() -> bool:
-	if not SaveManager.is_run_session_active():
-		return false
-	return SaveManager.save_run(_build_run_snapshot())
-
-
 func _return_to_menu() -> void:
 	if SaveManager.is_run_session_active():
-		autosave_now()
 		SaveManager.end_run_session()
 	get_tree().paused = false
 	GameManager.return_to_menu()

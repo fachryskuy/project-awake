@@ -53,8 +53,9 @@ const INTRO_LINES: Array[Dictionary] = [
 ]
 const OPEN_EYES_HINT := (
 	"Klik dan tarik kelopak mata ke atas (atau kelopak bawah ke bawah)\n"
-	+ "sampai kedua mata terbuka penuh."
+	+ "sampai kedua mata terbuka penuh. Tutup mata sesekali untuk mencegah mata kering."
 )
+const CLOSE_EYES_HINT := "Tutup mata sesekali untuk menjaga kelembapan dan mencegah mata kering."
 const BREATHING_HINT := (
 	"TUTORIAL NAPAS\n"
 	+ "Tetap buka mata. Tunggu lingkaran napas muncul, lalu klik lingkarannya."
@@ -67,6 +68,8 @@ var _eat_button: Button
 var _dialogue_reader: DialogueReader
 var _doctor_portrait: Texture2D
 var _original_miss_damage := 0.0
+var _left_eye_dryness_multiplier := 1.0
+var _right_eye_dryness_multiplier := 1.0
 var _eat_button_was_visible := false
 var _eat_button_visibility_saved := false
 var _step_index := -1
@@ -109,6 +112,8 @@ func _ready() -> void:
 		return
 
 	_original_miss_damage = _breathing.miss_damage
+	_left_eye_dryness_multiplier = _left_eye.dryness_multiplier
+	_right_eye_dryness_multiplier = _right_eye.dryness_multiplier
 	_eat_button_was_visible = _eat_button.visible
 	_eat_button_visibility_saved = true
 	_eat_button.hide()
@@ -127,9 +132,13 @@ func _process(_delta: float) -> void:
 		if left_open and right_open:
 			_next_step()
 		elif left_open:
-			_instruction_text.text = "Bagus! Sekarang buka juga mata kanan dengan cara yang sama."
+			_instruction_text.text = (
+				"Bagus! Sekarang buka juga mata kanan.\n" + CLOSE_EYES_HINT
+			)
 		elif right_open:
-			_instruction_text.text = "Bagus! Sekarang buka juga mata kiri dengan cara yang sama."
+			_instruction_text.text = (
+				"Bagus! Sekarang buka juga mata kiri.\n" + CLOSE_EYES_HINT
+			)
 
 
 ## Teks petunjuk memakai Label Settings yang sama dengan teks dialog (episode 1),
@@ -170,6 +179,7 @@ func _next_step() -> void:
 				_next_step.call_deferred()
 		Step.BREATHING:
 			_set_eyes_interactive(true)
+			_set_eye_dryness(false)
 			_set_breathing_interactive(true)
 			_instruction_text.text = BREATHING_HINT
 			_instruction_text.visible = true
@@ -211,12 +221,22 @@ func _set_eyes_interactive(enabled: bool) -> void:
 			eye.process_mode = mode
 
 
+func _set_eye_dryness(enabled: bool) -> void:
+	var left_multiplier := _left_eye_dryness_multiplier if enabled else 0.0
+	var right_multiplier := _right_eye_dryness_multiplier if enabled else 0.0
+	if is_instance_valid(_left_eye):
+		_left_eye.set_dryness_multiplier(left_multiplier)
+	if is_instance_valid(_right_eye):
+		_right_eye.set_dryness_multiplier(right_multiplier)
+
+
 func _set_breathing_interactive(enabled: bool) -> void:
 	if not is_instance_valid(_breathing):
 		return
 	if enabled:
 		_breathing.miss_damage = 0.0
 		_breathing.process_mode = Node.PROCESS_MODE_ALWAYS
+		_breathing.show()
 	else:
 		_breathing.miss_damage = _original_miss_damage
 		_breathing.process_mode = Node.PROCESS_MODE_DISABLED
@@ -238,6 +258,7 @@ func _finish() -> void:
 	if is_instance_valid(_eat_button) and _eat_button_visibility_saved:
 		_eat_button.visible = _eat_button_was_visible
 	# Mata yang sempat kering selama tutorial dikembalikan normal.
+	_set_eye_dryness(true)
 	for eye in [_left_eye, _right_eye]:
 		if is_instance_valid(eye):
 			eye.dryness = 0.0

@@ -2,7 +2,7 @@ extends Control
 
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
 const DRY_EYE_DAMAGE_PER_SECOND := 10.0
-const DRYNESS_DAMAGE_THRESHOLD := 0.8
+const DRYNESS_DAMAGE_THRESHOLD := 0.2
 const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
 const MENU_SCENE := "res://Scene/main_menu.tscn"

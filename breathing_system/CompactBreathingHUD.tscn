@@ -61,7 +61,7 @@ vertical_alignment = 1
 
 [node name="RhythmCircle" type="Control" parent="." unique_id=1867723268]
 unique_name_in_owner = true
-z_index = 10
+z_index = 1
 anchors_preset = 0
 offset_right = 96.0
 offset_bottom = 96.0

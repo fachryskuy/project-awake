@@ -4,15 +4,13 @@ extends Control
 signal dialogue_started(index: int, text: String)
 signal dialogue_succeeded(index: int)
 signal dialogue_failed(index: int, reason: String)
-signal mistake_made(count: int, max_mistakes: int)
+signal mistake_made(count: int)
 signal idle_entered
 
 enum State { IDLE, TYPING, RESULT }
 
 const LETTERS := "abcdefghijklmnopqrstuvwxyz"
-
-@export_group("Typing")
-@export var max_mistakes: int = 3
+const MISTAKE_LOCKOUT_SECONDS := 1.0
 
 @export_group("UI")
 ## Tidak dipakai lagi: kotak ketik sekarang selalu di posisi yang sama dengan kotak dialog karakter.
@@ -25,6 +23,7 @@ var _index: int = -1
 var _text: String = ""
 var _typed_count: int = 0
 var _mistakes: int = 0
+var _mistake_lockout_left := 0.0
 var _result_left: float = 0.0
 var _fade_tween: Tween
 var _flash_tween: Tween
@@ -32,7 +31,6 @@ var _flash_tween: Tween
 @onready var _dialogue_panel: Control = %PlayerDialoguePanel
 @onready var _title_label: Label = %Title
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
-@onready var _mistake_label: Label = %MistakeLabel
 @onready var _result_label: Label = %ResultLabel
 @onready var _screen_flash: ColorRect = %ScreenFlash
 
@@ -42,7 +40,6 @@ func _ready() -> void:
 	_dialogue_panel.modulate.a = 0.0
 	_screen_flash.modulate.a = 0.0
 	_result_label.text = ""
-	_mistake_label.text = ""
 	set_process(false)
 
 
@@ -70,6 +67,7 @@ func _begin_dialogue(index: int, text: String) -> bool:
 	_text = text
 	_typed_count = 0
 	_mistakes = 0
+	_mistake_lockout_left = 0.0
 	_result_left = 0.0
 	_state = State.TYPING
 	_sentence_label.horizontal_alignment = (
@@ -116,7 +114,11 @@ func get_typed_count() -> int:
 
 
 func _process(delta: float) -> void:
-	if _state == State.RESULT:
+	if _state == State.TYPING and _mistake_lockout_left > 0.0:
+		_mistake_lockout_left = maxf(_mistake_lockout_left - delta, 0.0)
+		if _mistake_lockout_left == 0.0:
+			_update_ui()
+	elif _state == State.RESULT:
 		_result_left -= delta
 		if _result_left <= 0.0:
 			_hide_and_idle()
@@ -130,24 +132,39 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key_event == null or not key_event.pressed or key_event.echo:
 		return
 
-	var character := _character_from_physical(key_event.physical_keycode)
+	var character := _character_from_physical(
+		key_event.physical_keycode,
+		key_event.shift_pressed
+	)
 	if character == "":
 		return
 
 	get_viewport().set_input_as_handled()
+	if _mistake_lockout_left > 0.0:
+		return
 	_handle_character(character)
 
 
-func _character_from_physical(code: Key) -> String:
+func _character_from_physical(code: Key, shift_pressed: bool) -> String:
 	if code == KEY_SPACE:
 		return " "
 	if code >= KEY_A and code <= KEY_Z:
 		return LETTERS[code - KEY_A]
+	if code == KEY_COMMA:
+		return "<" if shift_pressed else ","
+	if code == KEY_PERIOD:
+		return ">" if shift_pressed else "."
+	if code == KEY_MINUS:
+		return "_" if shift_pressed else "-"
+	if code == KEY_1 and shift_pressed:
+		return "!"
+	if code == KEY_SLASH and shift_pressed:
+		return "?"
 	return ""
 
 
 func _handle_character(character: String) -> void:
-	if _text.substr(_typed_count, 1) == character:
+	if _text.substr(_typed_count, 1).to_lower() == character.to_lower():
 		_typed_count += 1
 		_flash(Color("#34d399"), 0.06)
 		_update_ui()
@@ -155,11 +172,10 @@ func _handle_character(character: String) -> void:
 			_finish(true, "")
 	else:
 		_mistakes += 1
-		mistake_made.emit(_mistakes, max_mistakes)
+		mistake_made.emit(_mistakes)
+		_mistake_lockout_left = MISTAKE_LOCKOUT_SECONDS
 		_flash(Color("#f87171"), 0.14)
 		_update_ui()
-		if _mistakes > max_mistakes:
-			_finish(false, "too_many_mistakes")
 
 
 func _finish(success: bool, reason: String) -> void:
@@ -201,37 +217,29 @@ func _hide_and_idle() -> void:
 	_result_label.text = ""
 	_index = -1
 	_text = ""
+	_mistake_lockout_left = 0.0
 	idle_entered.emit()
 
 
 func _update_ui() -> void:
 	_sentence_label.text = _build_sentence_bbcode()
-	_mistake_label.text = _build_mistake_text()
 
 
 func _build_sentence_bbcode() -> String:
-	var typed := _display_chars(_text.substr(0, _typed_count))
+	if _mistake_lockout_left > 0.0:
+		return "[color=#f87171]" + _text + "[/color]"
+
+	var typed := _text.substr(0, _typed_count)
 	var next := ""
 	if _typed_count < _text.length():
-		next = _display_chars(_text.substr(_typed_count, 1))
-	var rest := _display_chars(_text.substr(_typed_count + 1))
+		next = _text.substr(_typed_count, 1)
+	var rest := _text.substr(_typed_count + 1)
 
 	var out := "[color=#34d399]" + typed + "[/color]"
 	if next != "":
 		out += "[bgcolor=#fbbf24][color=#0b1220]" + next + "[/color][/bgcolor]"
 	out += "[color=#8fa6b3]" + rest + "[/color]"
 	return out
-
-
-func _display_chars(value: String) -> String:
-	return value.replace(" ", "␣")
-
-
-func _build_mistake_text() -> String:
-	var marks := ""
-	for i in range(maxi(max_mistakes, 0)):
-		marks += "✕" if i < _mistakes else "○"
-	return "Mistakes %d/%d  %s" % [_mistakes, max_mistakes, marks]
 
 
 func _fade_in() -> void:

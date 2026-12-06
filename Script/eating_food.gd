@@ -2,6 +2,7 @@ class_name EatingFood
 extends RigidBody2D
 
 signal chewed(progress_amount: float)
+signal consumed
 
 @export var crumb_scene: PackedScene
 @export var hp := 3
@@ -61,4 +62,5 @@ func chew() -> void:
 		)
 	chewed.emit(float(crumbs_per_chew))
 	if hp <= 0:
+		consumed.emit()
 		get_parent().queue_free()

@@ -12,7 +12,7 @@ size = Vector2(80, 74)
 [node name="RigidBody2D" type="RigidBody2D" parent="." unique_id=236660818]
 process_mode = 3
 collision_layer = 2
-collision_mask = 9
+collision_mask = 11
 script = ExtResource("1_food")
 crumb_scene = ExtResource("2_crumbs")
 

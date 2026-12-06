@@ -2,38 +2,104 @@ extends LevelDefinition
 
 const CHARACTER_ART: Texture2D = preload("res://assets/character/Dokter.png")
 const CHARACTER_PORTRAIT: Texture2D = preload("res://assets/character/Doctor_TextBox.png")
+const ANNA_PORTRAIT: Texture2D = preload("res://assets/character/Anna_TextBox.png")
 
 const LINES: Array[Dictionary] = [
 	{
-		"speaker": "Dokter",
-		"segments": [{"text": "WOY BANGUN WOY!!!!", "speed": 18.0}],
+		"speaker": "Dr. Tenma",
+		"segments": [{"text": "Johan, kamu dengar suara itu?", "speed": 12.0}],
 	},
 	{
-		"speaker": "Dokter",
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Dengar dokter"}],
+	},
+	{
+		"speaker": "Dr. Tenma",
 		"segments": [
-			{"text": "jangan lupa", "speed": 8.0},
-			{"pause": 0.8},
-			{"text": " nafas boy", "speed": 5.0},
+			{"text": "Itu hujan. Kamu bisa melihatnya lewat jendela di samping kasurmu.", "speed": 12.0}
 		],
 	},
 	{
-		"speaker": "Kamu",
+		"speaker": "Johan",
 		"player_input": true,
-		"segments": [{"text": "ok sure"}],
+		"segments": [{"text": "Hujan"}],
 	},
 	{
-		"speaker": "Dokter",
-		"segments": [{"text": "Nah begitu, terus bertahan ya.", "speed": 8.0}],
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Airnya jatuh dari langit"}],
 	},
 	{
-		"speaker": "Dokter",
-		"segments": [{"text": "Jangan lupa makan juga ya!", "speed": 8.0}],
+		"speaker": "Dr. Tenma",
+		"segments": [{"text": "Betul sekali.", "speed": 12.0}],
+	},
+	{
+		"speaker": "Anna",
+		"portrait": ANNA_PORTRAIT,
+		"segments": [{"text": "Permisi, aku basah kuyup. Di luar deras sekali.", "speed": 12.0}],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Kamu Anna"}],
+	},
+	{
+		"speaker": "Anna",
+		"portrait": ANNA_PORTRAIT,
+		"segments": [{"text": "Iya. Kamu ingat?", "speed": 12.0}],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Dokter yang cerita"}],
+	},
+	{
+		"speaker": "Anna",
+		"portrait": ANNA_PORTRAIT,
+		"segments": [{"text": "Dulu kita sering terjebak hujan sepulang kuliah.", "speed": 12.0}],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Kita berteduh di mana"}],
+	},
+	{
+		"speaker": "Anna",
+		"portrait": ANNA_PORTRAIT,
+		"segments": [
+			{"text": "Di halte dekat kampus. Kamu selalu bilang hujan itu bikin ngantuk.", "speed": 12.0}
+		],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Aku mau dengar suara hujan lagi"}],
+	},
+	{
+		"speaker": "Anna",
+		"portrait": ANNA_PORTRAIT,
+		"segments": [{"text": "Aku di sini. Kita dengar sama-sama.", "speed": 12.0}],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Terima kasih Anna"}],
+	},
+	{
+		"speaker": "Dr. Tenma",
+		"segments": [{"text": "Istirahat ya, Johan.", "speed": 12.0}],
+	},
+	{
+		"speaker": "Johan",
+		"player_input": true,
+		"segments": [{"text": "Selamat tidur dokter"}],
 	},
 ]
 
 
 func get_level_name() -> String:
-	return "Level 1"
+	return "Day 1"
 
 
 func get_character_art() -> Texture2D:

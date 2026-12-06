@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://Script/new_game_cutscene.gd" id="1_cutscene"]
 [ext_resource type="Texture2D" path="res://assets/Cutscenes/Study Date/Study Date Backstory_20261206012833.jpg" id="2_study"]

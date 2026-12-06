@@ -13,13 +13,21 @@ var opening := 0.0
 var dryness := 0.0
 var dryness_multiplier := 1.0
 var recovery_multiplier := 1.0
+var _interaction_enabled := true
 var _dragging := false
 var _dragging_upper_lid := true
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_interaction_enabled(_interaction_enabled)
 	queue_redraw()
+
+
+func set_interaction_enabled(enabled: bool) -> void:
+	_interaction_enabled = enabled
+	if not enabled:
+		_dragging = false
+	mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 
 
 func _notification(what: int) -> void:
@@ -46,6 +54,8 @@ func get_dryness_ratio() -> float:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if not _interaction_enabled:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_dragging = true

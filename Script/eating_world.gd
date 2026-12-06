@@ -2,9 +2,12 @@ class_name EatingWorld
 extends Node2D
 
 signal stomach_progress_changed(value: float)
+signal apple_consumed
 
-const RESPAWN_DELAY_SECONDS := 1.0
 const MAX_STOMACH_PROGRESS := 100.0
+const RESPAWN_DELAY_SECONDS := 3.0
+const FOOD_SPAWN_HEIGHT := 150.0
+const FOOD_SCENE: PackedScene = preload("res://Scene/eating_food.tscn")
 
 @onready var _stomach_label: Label = $StomachLabel
 @onready var _spawn_point: Marker2D = $SpawnPoint
@@ -14,7 +17,9 @@ const MAX_STOMACH_PROGRESS := 100.0
 
 var _is_exiting := false
 var _stomach_progress := 0.0
+var _initial_food_spawned := false
 var _dragging_food: EatingFood
+var _falling_food: EatingFood
 var _dragging_jaw := false
 var _food_drag_offset := Vector2.ZERO
 var _left_boundary: CollisionShape2D
@@ -26,12 +31,14 @@ var _floor_boundary: CollisionShape2D
 func _ready() -> void:
 	_create_world_boundaries()
 	get_viewport().size_changed.connect(_update_world_boundaries)
-	_spawn_food()
 
 
 func set_stomach_progress(value: float) -> void:
 	_stomach_progress = clampf(value, 0.0, MAX_STOMACH_PROGRESS)
 	_update_stomach_label()
+	if not _initial_food_spawned:
+		_initial_food_spawned = true
+		_spawn_food()
 
 
 func _input(event: InputEvent) -> void:
@@ -59,6 +66,13 @@ func _process(_delta: float) -> void:
 	for crumb_node in get_tree().get_nodes_in_group("crumb"):
 		if crumb_node is EatingCrumb and _point_inside_area(_throat_area, crumb_node.global_position):
 			crumb_node.get_parent().queue_free()
+
+	if is_instance_valid(_falling_food) and _top_boundary.disabled:
+		var food_shape := _falling_food.get_node("CollisionShape2D") as CollisionShape2D
+		var rectangle := food_shape.shape as RectangleShape2D
+		if _falling_food.global_position.y - rectangle.size.y * 0.5 > 2.0:
+			_top_boundary.set_deferred("disabled", false)
+			_falling_food = null
 
 
 func _begin_drag(mouse_position: Vector2) -> void:
@@ -113,14 +127,19 @@ func _spawn_food() -> void:
 	if _is_exiting or _stomach_progress >= MAX_STOMACH_PROGRESS:
 		return
 
-	var food_scene: PackedScene = preload("res://Scene/eating_food.tscn")
-	var food := food_scene.instantiate() as Node2D
+	var food := FOOD_SCENE.instantiate() as Node2D
+	if food == null:
+		push_error("EatingWorld: could not instantiate the apple scene.")
+		return
 	var food_body := food.get_node("RigidBody2D") as EatingFood
 	food_body.drag_right_limit = _get_food_drag_right_limit(food_body)
 	food_body.chewed.connect(_on_food_chewed)
+	food_body.consumed.connect(_on_apple_consumed)
 	food.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(food)
-	food.global_position = _spawn_point.global_position
+	food.position = Vector2(_spawn_point.position.x, -FOOD_SPAWN_HEIGHT)
+	_falling_food = food_body
+	_top_boundary.set_deferred("disabled", true)
 	food.tree_exited.connect(_on_food_gone)
 
 
@@ -188,20 +207,26 @@ func _set_boundary(
 	collision_shape.position = position
 
 
-func _on_food_gone() -> void:
-	if _is_exiting:
-		return
-
-	await get_tree().create_timer(RESPAWN_DELAY_SECONDS).timeout
-	_spawn_food()
-
-
 func _on_food_chewed(amount: float) -> void:
 	var previous_value := _stomach_progress
 	_stomach_progress = clampf(previous_value + amount, 0.0, MAX_STOMACH_PROGRESS)
 	if _stomach_progress != previous_value:
 		_update_stomach_label()
 		stomach_progress_changed.emit(_stomach_progress)
+
+
+func _on_food_gone() -> void:
+	_falling_food = null
+	if _is_exiting:
+		return
+	_top_boundary.set_deferred("disabled", false)
+
+	await get_tree().create_timer(RESPAWN_DELAY_SECONDS).timeout
+	_spawn_food()
+
+
+func _on_apple_consumed() -> void:
+	apple_consumed.emit()
 
 
 func _update_stomach_label() -> void:

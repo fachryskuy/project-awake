@@ -9,9 +9,12 @@ const MENU_SCENE := "res://Scene/main_menu.tscn"
 const EATING_SCREEN_SCENE := preload("res://Scene/eating_screen.tscn")
 const TUTORIAL_SCENE := preload("res://Scene/tutorial_overlay.tscn")
 const TUTORIAL_LEVEL := 1
+const DAY_CARD_FADE_SECONDS := 0.4
+const DAY_CARD_HOLD_SECONDS := 1.0
 const LEVEL_DEFINITIONS := [
 	preload("res://Script/dialogue_episode_01.gd"),
 	preload("res://Script/dialogue_episode_02.gd"),
+	preload("res://Script/dialogue_episode_03.gd"),
 ]
 
 @onready var _breathing: BreathTargetSystem = $BreathingHUD
@@ -44,6 +47,7 @@ var _dialogue_finished := false
 var _level_completed := false
 var _eating_screen: EatingScreen
 var _tutorial_running := false
+var _tutorial_overlay: TutorialOverlay
 
 
 func _ready() -> void:
@@ -103,15 +107,18 @@ func _begin_level_flow() -> void:
 
 func _show_tutorial() -> void:
 	var tutorial := TUTORIAL_SCENE.instantiate() as TutorialOverlay
+	_tutorial_overlay = tutorial
 	tutorial.setup(
 		_left_eye,
 		_right_eye,
 		_breathing,
 		_eat_button,
+		_typing,
 		_dialogue_reader,
 		_level_definition.get_character_portrait()
 	)
 	_tutorial_running = true
+	tutorial.eating_requested.connect(_open_eating_screen)
 	tutorial.finished.connect(_on_tutorial_finished)
 	# Musik tetap berbunyi walaupun game di-pause selama tutorial.
 	_game_music.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -121,9 +128,49 @@ func _show_tutorial() -> void:
 
 func _on_tutorial_finished() -> void:
 	_tutorial_running = false
+	_tutorial_overlay = null
+	await _show_day_card(_current_level)
 	get_tree().paused = false
 	_game_music.process_mode = Node.PROCESS_MODE_INHERIT
 	_begin_level_flow()
+
+
+func _show_day_card(day_number: int) -> void:
+	var canvas := CanvasLayer.new()
+	canvas.layer = 100
+	canvas.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	var blackout := ColorRect.new()
+	blackout.color = Color.BLACK
+	blackout.modulate.a = 0.0
+	blackout.mouse_filter = Control.MOUSE_FILTER_STOP
+	blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	canvas.add_child(blackout)
+
+	var day_label := Label.new()
+	day_label.text = "Day %d" % day_number
+	day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	day_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	day_label.add_theme_font_size_override("font_size", 42)
+	day_label.add_theme_color_override("font_color", Color.WHITE)
+	day_label.modulate.a = 0.0
+	day_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	blackout.add_child(day_label)
+	add_child(canvas)
+
+	var fade_in := canvas.create_tween().set_parallel(true)
+	fade_in.tween_property(blackout, "modulate:a", 1.0, DAY_CARD_FADE_SECONDS)
+	fade_in.tween_property(day_label, "modulate:a", 1.0, 0.25).set_delay(
+		DAY_CARD_FADE_SECONDS
+	)
+	await fade_in.finished
+	await get_tree().create_timer(DAY_CARD_HOLD_SECONDS, true).timeout
+
+	var fade_out := canvas.create_tween().set_parallel(true)
+	fade_out.tween_property(day_label, "modulate:a", 0.0, 0.2)
+	fade_out.tween_property(blackout, "modulate:a", 0.0, DAY_CARD_FADE_SECONDS).set_delay(0.2)
+	await fade_out.finished
+	canvas.queue_free()
 
 
 func _start_game_music() -> void:
@@ -198,13 +245,20 @@ func _open_eating_screen() -> void:
 	screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	screen.return_to_game.connect(_on_eating_screen_returned)
 	screen.stomach_progress_changed.connect(_on_stomach_progress_changed)
+	screen.apple_consumed.connect(_on_apple_consumed)
 	_eating_screen = screen
 	_dialogue_reader.set_process_unhandled_input(false)
 	_typing.set_process_unhandled_key_input(false)
 	if _typing.is_active():
 		_typing.set_process(false)
 	add_child(screen)
+	screen.set_return_allowed(not _tutorial_running)
 	screen.set_stomach_progress(_stomach_progress)
+	if _tutorial_running and is_instance_valid(_tutorial_overlay):
+		# Pausing the SceneTree stops physics servers, so disable gameplay and unpause for eating.
+		process_mode = Node.PROCESS_MODE_DISABLED
+		get_tree().paused = false
+		_tutorial_overlay.on_eating_screen_opened()
 
 
 func _on_eating_screen_returned() -> void:
@@ -217,6 +271,11 @@ func _on_eating_screen_returned() -> void:
 	_typing.set_process_unhandled_key_input(true)
 	if _typing.is_active():
 		_typing.set_process(true)
+	if _tutorial_running and is_instance_valid(_tutorial_overlay):
+		process_mode = Node.PROCESS_MODE_INHERIT
+		get_tree().paused = true
+		_tutorial_overlay.on_eating_screen_returned()
+		return
 	if _game_over.visible:
 		get_tree().paused = true
 		return
@@ -229,6 +288,11 @@ func _on_stomach_progress_changed(value: float) -> void:
 		_eating_screen.close_screen()
 	else:
 		_try_complete_level()
+
+
+func _on_apple_consumed() -> void:
+	if _tutorial_running and _eating_screen != null:
+		_eating_screen.close_screen()
 
 
 func _on_dialogue_finished() -> void:
@@ -257,11 +321,9 @@ func _complete_level() -> void:
 	if _level_completed or _game_over.visible:
 		return
 	_level_completed = true
-	_game_over_background.hide()
-	_game_over_dim.show()
-	_game_over_center.anchor_top = 0.0
-	_game_over_center.anchor_bottom = 1.0
 	_breathing.visible = false
+	_difficulty.stop()
+	_update_time_display()
 	var has_next_level := _current_level < LEVEL_DEFINITIONS.size()
 	var next_level := _current_level + 1 if has_next_level else 0
 	var saved := SaveManager.complete_level(
@@ -271,23 +333,34 @@ func _complete_level() -> void:
 	)
 	var title_color := Color(0.35, 0.9, 0.62, 1.0)
 	if not saved:
+		_game_over_background.hide()
+		_game_over_dim.show()
+		_game_over_center.anchor_top = 0.0
+		_game_over_center.anchor_bottom = 1.0
 		_game_over_title.text = "SAVE FAILED"
 		title_color = Color(0.976, 0.443, 0.443, 1.0)
 		_next_level_button.hide()
 		push_error("Main: could not save level completion: %s" % SaveManager.last_error)
-	else:
-		_game_over_title.text = (
-			"GAME COMPLETE!"
-			if not has_next_level
-			else "%s COMPLETE!" % _level_definition.get_level_name().to_upper()
-		)
-		if has_next_level:
-			_next_level_button.text = "NEXT LEVEL"
-		else:
-			_next_level_button.hide()
+		_game_over_title.add_theme_color_override("font_color", title_color)
+		_game_over.visible = true
+		GameManager.game_over()
+		return
+
+	if has_next_level:
+		_game_music.stop()
+		GameManager.game_over()
+		await _show_day_card(next_level)
+		_start_next_level()
+		return
+
+	_game_over_background.hide()
+	_game_over_dim.show()
+	_game_over_center.anchor_top = 0.0
+	_game_over_center.anchor_bottom = 1.0
+	_game_over_title.text = "GAME COMPLETE!"
 	_game_over_title.add_theme_color_override("font_color", title_color)
+	_next_level_button.hide()
 	_game_over.visible = true
-	_update_time_display()
 	GameManager.game_over()
 
 
@@ -315,6 +388,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_player_dialogue_succeeded(_index: int) -> void:
+	if _tutorial_running:
+		return
 	_difficulty.record_dialogue_result(true)
 	SaveManager.record_dialogue_outcome(true)
 	_score += PLAYER_DIALOGUE_SCORE
@@ -322,6 +397,8 @@ func _on_player_dialogue_succeeded(_index: int) -> void:
 
 
 func _on_player_dialogue_failed(_index: int, _reason: String) -> void:
+	if _tutorial_running:
+		return
 	_difficulty.record_dialogue_result(false)
 	SaveManager.record_dialogue_outcome(false)
 

@@ -102,8 +102,8 @@ func _on_dialogue_failed(index: int, reason: String) -> void:
 	_log("dialogue_failed(%d, \"%s\")" % [index, reason])
 
 
-func _on_mistake_made(count: int, max_mistakes: int) -> void:
-	_log("mistake_made(%d, %d)" % [count, max_mistakes])
+func _on_mistake_made(count: int) -> void:
+	_log("mistake_made(%d)" % count)
 
 
 func _on_idle_entered() -> void:

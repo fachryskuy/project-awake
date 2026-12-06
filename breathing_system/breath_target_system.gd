@@ -13,9 +13,9 @@ signal target_missed
 
 @export_group("Targets")
 @export var first_target_delay_seconds: float = 1.0
-@export var target_interval_seconds: float = 7.0
-@export var target_lifetime_seconds: float = 4.2
-@export var target_size: Vector2 = Vector2(96.0, 96.0)
+@export var target_interval_seconds: float = 7.5
+@export var target_lifetime_seconds: float = 6.0
+@export var target_size: Vector2 = Vector2(120.0, 120.0)
 
 var health: float = 0.0
 var running: bool = true
@@ -109,9 +109,13 @@ func _show_target() -> void:
 	_target_active = true
 	_target_time_left = maxf(target_lifetime_seconds, 0.1)
 	var viewport_size := get_viewport_rect().size
-	var min_y := minf(96.0, maxf(viewport_size.y - target_size.y, 0.0))
-	var max_x := maxf(viewport_size.x - target_size.x, 0.0)
-	var max_y := maxf(viewport_size.y - target_size.y - 24.0, min_y)
+	var scaled_target_size := _circle.size * Vector2(
+		absf(_circle.scale.x),
+		absf(_circle.scale.y)
+	)
+	var min_y := minf(120.0, maxf(viewport_size.y - scaled_target_size.y, 0.0))
+	var max_x := maxf(viewport_size.x - scaled_target_size.x, 0.0)
+	var max_y := maxf(viewport_size.y - scaled_target_size.y - 24.0, min_y)
 	_circle.position = Vector2(
 		randf_range(0.0, max_x),
 		randf_range(min_y, max_y)

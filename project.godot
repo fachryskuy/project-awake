@@ -24,6 +24,14 @@ config/icon="res://assets/icons/icon.svg"
 GameManager="*res://Script/GameManager.gd"
 SaveManager="*res://Script/SaveManager.gd"
 
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
 [layer_names]
 
 2d_physics/layer_1="mouth"

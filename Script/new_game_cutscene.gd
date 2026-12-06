@@ -33,34 +33,34 @@ const STUDY_OPENING: Array[Dictionary] = [
 ]
 
 const STUDY_REFLECTION: Array[Dictionary] = [
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Akhirnya kelar, susah amat ini mekanika, dinamika.", "speed": 36.0}]},
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Anna fokus sekali ya.", "speed": 36.0}]},
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Anna, matanya, rambutnya, parasnya. Sepertinya, Tuhan menciptakanmu dengan sepenuh hati. Tak ada satupun dari dirimu yang kurang", "speed": 36.0}]},
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Bahkan kepribadianmu yang riang, anggun, dan ramahmu itu sangat meneduhkan hatiku Anna. Bagiku, kaulah alasan hidupku", "speed": 36.0}]},
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Anna aku menyukaimu.", "speed": 36.0}]},
-	{"speaker": "Johan (Dalam Hati)", "segments": [{"text": "Akankah semua ini kekal di ingatanku?", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Akhirnya kelar, susah amat ini mekanika, dinamika.)", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Anna fokus sekali ya.)", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Anna, matanya, rambutnya, parasnya. Sepertinya, Tuhan menciptakanmu dengan sepenuh hati. Tak ada satupun dari dirimu yang kurang)", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Bahkan kepribadianmu yang riang, anggun, dan ramahmu itu sangat meneduhkan hatiku Anna. Bagiku, kaulah alasan hidupku)", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Anna aku menyukaimu.)", "speed": 36.0}]},
+	{"speaker": "Johan", "segments": [{"text": "(Akankah semua ini kekal di ingatanku?)", "speed": 36.0}]},
 	{
-		"speaker": "Johan (Dalam Hati)",
+		"speaker": "Johan",
 		"segments": [
-			{"text": "Kalau suatu hari semuanya dicabut dariku, biarkan aku menyimpan sedikit saja. Namaku, supaya aku tahu siapa yang baru terbangun.", "speed": 36.0}
+			{"text": "(Kalau suatu hari semuanya dicabut dariku, biarkan aku menyimpan sedikit saja. Namaku, supaya aku tahu siapa yang baru terbangun.)", "speed": 36.0}
 		],
 	},
 	{
-		"speaker": "Johan (Dalam Hati)",
+		"speaker": "Johan",
 		"segments": [
-			{"text": "Wajah ayah dan ibuku, supaya aku tahu dari mana aku datang. Teman-temanku, supaya aku tahu aku tak pernah sendirian.", "speed": 36.0}
+			{"text": "(Wajah ayah dan ibuku, supaya aku tahu dari mana aku datang. Teman-temanku, supaya aku tahu aku tak pernah sendirian.)", "speed": 36.0}
 		],
 	},
 	{
-		"speaker": "Johan (Dalam Hati)",
+		"speaker": "Johan",
 		"segments": [
-			{"text": "Dan Anna, supaya aku tahu untuk apa aku ingin pulang. Jangan ambil cara kakiku melangkah, cara dadaku menarik napas, cara mataku menutup lalu terbuka lagi.", "speed": 36.0}
+			{"text": "(Dan Anna, supaya aku tahu untuk apa aku ingin pulang. Jangan ambil cara kakiku melangkah, cara dadaku menarik napas, cara mataku menutup lalu terbuka lagi.)", "speed": 36.0}
 		],
 	},
 	{
-		"speaker": "Johan (Dalam Hati)",
+		"speaker": "Johan",
 		"segments": [
-			{"text": "Tanpa semua itu, aku bahkan tak tahu bahwa aku pernah hidup.", "speed": 36.0}
+			{"text": "(Tanpa semua itu, aku bahkan tak tahu bahwa aku pernah hidup.)", "speed": 36.0}
 		],
 	},
 	{"speaker": "Anna", "portrait": ANNA_PORTRAIT, "segments": [{"text": "Kenapa?", "speed": 36.0}]},

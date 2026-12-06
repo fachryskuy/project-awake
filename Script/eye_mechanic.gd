@@ -3,7 +3,7 @@ extends Control
 
 signal eye_open_state_changed(is_open: bool)
 
-const DRYNESS_RATE := 5.0
+const DRYNESS_RATE := 3.4
 const MAX_DRYNESS := 100.0
 const CLOSED_THRESHOLD := 0.08
 const FULL_OPEN_THRESHOLD := 0.999

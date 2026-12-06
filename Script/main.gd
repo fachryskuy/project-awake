@@ -137,6 +137,7 @@ func _show_tutorial() -> void:
 func _on_tutorial_finished() -> void:
 	_tutorial_running = false
 	_tutorial_overlay = null
+	SfxManager.play_approve()
 	await _show_day_card(_current_level)
 	_additional_level_character.visible = _additional_level_character.texture != null
 	get_tree().paused = false
@@ -293,7 +294,10 @@ func _on_eating_screen_returned() -> void:
 
 
 func _on_stomach_progress_changed(value: float) -> void:
+	var was_full := _stomach_progress >= 100.0
 	_stomach_progress = clampf(value, 0.0, 100.0)
+	if not was_full and _stomach_progress >= 100.0:
+		SfxManager.play_approve_2()
 	if _stomach_progress >= 100.0 and _eating_screen != null:
 		_eating_screen.close_screen()
 	else:
@@ -357,6 +361,7 @@ func _complete_level() -> void:
 		GameManager.game_over()
 		return
 
+	SfxManager.play_approve()
 	if has_next_level:
 		_game_music.stop()
 		GameManager.game_over()

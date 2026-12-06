@@ -1,16 +1,20 @@
 extends Node
 
+const APPROVE_STREAM: AudioStream = preload("res://assets/audio/SFX/approve.mp3")
+const APPROVE_2_STREAM: AudioStream = preload("res://assets/audio/SFX/approve_2.mp3")
 const CLICK_STREAM: AudioStream = preload("res://assets/audio/SFX/click.mp3")
 const CRUNCH_STREAM: AudioStream = preload("res://assets/audio/SFX/crunch.mp3")
 const HEARTBEAT_STREAM: AudioStream = preload("res://assets/audio/SFX/detak_jantung.mp3")
+const MISTYPE_STREAM: AudioStream = preload("res://assets/audio/SFX/mistype.mp3")
 const INHALE_STREAM: AudioStream = preload("res://assets/audio/SFX/nafas.mp3")
 const EXHALE_STREAM: AudioStream = preload("res://assets/audio/SFX/nafas_keluar.mp3")
 
-const ONE_SHOT_POOL_SIZE := 6
+const ONE_SHOT_POOL_SIZE := 8
+const DEFAULT_APPROVE_DB := -3.0
 const DEFAULT_CLICK_DB := -4.0
 const DEFAULT_CRUNCH_DB := -2.0
+const DEFAULT_MISTYPE_DB := -3.0
 const DEFAULT_BREATH_DB := -3.0
-const EXHALE_DELAY_SECONDS := 0.12
 const MIN_HEARTBEAT_INTERVAL := 0.80
 const MAX_HEARTBEAT_INTERVAL := 1.40
 const MIN_HEARTBEAT_DB := -12.0
@@ -20,17 +24,18 @@ var _one_shot_pool: Array[AudioStreamPlayer] = []
 var _one_shot_index := 0
 var _breath_player: AudioStreamPlayer
 var _heartbeat_player: AudioStreamPlayer
-var _breath_cycle_token := 0
-var _exhale_pending := false
 var _heartbeat_intensity := 0.0
 var _heartbeat_cooldown := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_disable_mp3_loop(APPROVE_STREAM)
+	_disable_mp3_loop(APPROVE_2_STREAM)
 	_disable_mp3_loop(CLICK_STREAM)
 	_disable_mp3_loop(CRUNCH_STREAM)
 	_disable_mp3_loop(HEARTBEAT_STREAM)
+	_disable_mp3_loop(MISTYPE_STREAM)
 	_disable_mp3_loop(INHALE_STREAM)
 	_disable_mp3_loop(EXHALE_STREAM)
 
@@ -42,7 +47,6 @@ func _ready() -> void:
 
 	_breath_player = AudioStreamPlayer.new()
 	_breath_player.name = "BreathPlayer"
-	_breath_player.finished.connect(_on_breath_player_finished)
 	add_child(_breath_player)
 
 	_heartbeat_player = AudioStreamPlayer.new()
@@ -65,6 +69,14 @@ func _process(delta: float) -> void:
 		)
 
 
+func play_approve(volume_db: float = DEFAULT_APPROVE_DB) -> void:
+	_play_one_shot(APPROVE_STREAM, volume_db, 1.0)
+
+
+func play_approve_2(volume_db: float = DEFAULT_APPROVE_DB) -> void:
+	_play_one_shot(APPROVE_2_STREAM, volume_db, 1.0)
+
+
 func play_click(volume_db: float = DEFAULT_CLICK_DB, pitch_scale: float = 1.0) -> void:
 	_play_one_shot(CLICK_STREAM, volume_db, pitch_scale)
 
@@ -73,9 +85,11 @@ func play_crunch(volume_db: float = DEFAULT_CRUNCH_DB) -> void:
 	_play_one_shot(CRUNCH_STREAM, volume_db, randf_range(0.94, 1.06))
 
 
+func play_mistype(volume_db: float = DEFAULT_MISTYPE_DB) -> void:
+	_play_one_shot(MISTYPE_STREAM, volume_db, randf_range(0.97, 1.03))
+
+
 func play_inhale(volume_db: float = DEFAULT_BREATH_DB) -> void:
-	_breath_cycle_token += 1
-	_exhale_pending = false
 	_breath_player.stop()
 	_breath_player.stream = INHALE_STREAM
 	_breath_player.volume_db = volume_db
@@ -84,8 +98,6 @@ func play_inhale(volume_db: float = DEFAULT_BREATH_DB) -> void:
 
 
 func play_exhale(volume_db: float = DEFAULT_BREATH_DB) -> void:
-	_breath_cycle_token += 1
-	_exhale_pending = false
 	_breath_player.stop()
 	_breath_player.stream = EXHALE_STREAM
 	_breath_player.volume_db = volume_db
@@ -93,19 +105,7 @@ func play_exhale(volume_db: float = DEFAULT_BREATH_DB) -> void:
 	_breath_player.play()
 
 
-func play_breath_cycle(volume_db: float = DEFAULT_BREATH_DB) -> void:
-	_breath_cycle_token += 1
-	_exhale_pending = true
-	_breath_player.stop()
-	_breath_player.stream = INHALE_STREAM
-	_breath_player.volume_db = volume_db
-	_breath_player.pitch_scale = randf_range(0.97, 1.03)
-	_breath_player.play()
-
-
 func stop_breathing() -> void:
-	_breath_cycle_token += 1
-	_exhale_pending = false
 	if is_instance_valid(_breath_player):
 		_breath_player.stop()
 
@@ -137,21 +137,6 @@ func stop_heartbeat() -> void:
 func stop_gameplay_sfx() -> void:
 	stop_breathing()
 	stop_heartbeat()
-
-
-func _on_breath_player_finished() -> void:
-	if not _exhale_pending or _breath_player.stream != INHALE_STREAM:
-		return
-	_exhale_pending = false
-	var token := _breath_cycle_token
-	var volume_db := _breath_player.volume_db
-	await get_tree().create_timer(EXHALE_DELAY_SECONDS, true).timeout
-	if token != _breath_cycle_token or not is_instance_valid(_breath_player):
-		return
-	_breath_player.stream = EXHALE_STREAM
-	_breath_player.volume_db = volume_db
-	_breath_player.pitch_scale = randf_range(0.97, 1.03)
-	_breath_player.play()
 
 
 func _play_heartbeat_stream(volume_db: float) -> void:

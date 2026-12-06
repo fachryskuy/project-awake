@@ -172,6 +172,7 @@ func _handle_character(character: String) -> void:
 			_finish(true, "")
 	else:
 		_mistakes += 1
+		SfxManager.play_mistype()
 		mistake_made.emit(_mistakes)
 		_mistake_lockout_left = MISTAKE_LOCKOUT_SECONDS
 		_flash(Color("#f87171"), 0.14)
@@ -189,6 +190,7 @@ func _finish(success: bool, reason: String) -> void:
 		_result_label.text = "DIALOGUE SENT!"
 		_result_label.add_theme_color_override("font_color", Color("#34d399"))
 		_flash(Color("#34d399"), 0.12)
+		SfxManager.play_approve_2()
 		dialogue_succeeded.emit(_index)
 	else:
 		_result_label.text = "FAILED: " + _reason_text(reason)

@@ -128,6 +128,7 @@ func _show_target() -> void:
 	)
 	_circle.set_progress(0.0)
 	_update_target_visibility()
+	SfxManager.play_inhale()
 
 
 func _on_target_hit() -> void:
@@ -137,7 +138,7 @@ func _on_target_hit() -> void:
 	_target_active = false
 	_spawn_time_left = maxf(target_interval_seconds, 0.0)
 	_update_target_visibility()
-	SfxManager.play_breath_cycle()
+	SfxManager.play_exhale()
 	target_hit.emit()
 
 
@@ -145,6 +146,7 @@ func _miss_target() -> void:
 	_target_active = false
 	_spawn_time_left = maxf(target_interval_seconds, 0.0)
 	_update_target_visibility()
+	SfxManager.stop_breathing()
 	target_missed.emit()
 	apply_damage(miss_damage)
 	if not _health_depleted:

@@ -1,10 +1,9 @@
 extends Control
 
 const PIXEL_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
+const NEW_GAME_CUTSCENE_SCENE := "res://Scene/new_game_cutscene.tscn"
 
-@export_file("*.tscn") var difficulty_select_scene: String = "res://Scene/difficulty_select.tscn"
 @export_file("*.tscn") var gameplay_scene: String = "res://Scene/main.tscn"
-@export_file("*.tscn") var options_scene: String
 
 @onready var _new_game_button: TextureButton = %New_Game_Button
 @onready var _continue_button: TextureButton = %Continue_Button
@@ -50,7 +49,7 @@ func _on_new_game_button_pressed() -> void:
 	if bool(summary.get("has_existing_save", false)):
 		_show_overwrite_confirmation(summary)
 		return
-	_open_difficulty_select()
+	_start_new_game()
 
 
 func _on_continue_button_pressed() -> void:
@@ -89,7 +88,7 @@ func _show_overwrite_confirmation(summary: Dictionary) -> void:
 
 func _on_overwrite_confirmed() -> void:
 	_confirm_overlay.visible = false
-	_open_difficulty_select()
+	_start_new_game()
 
 
 func _on_overwrite_cancelled() -> void:
@@ -97,18 +96,22 @@ func _on_overwrite_cancelled() -> void:
 	_new_game_button.grab_focus()
 
 
-func _open_difficulty_select() -> void:
-	if difficulty_select_scene == "":
-		push_error("MainMenu: difficulty_select_scene is not assigned.")
+func _start_new_game() -> void:
+	if gameplay_scene == "":
+		push_error("MainMenu: gameplay_scene is not assigned.")
 		return
-	get_tree().change_scene_to_file(difficulty_select_scene)
 
+	var creation := SaveManager.create_new_game(GameManager.DEFAULT_DIFFICULTY)
+	if not bool(creation.get("ok", false)):
+		_status_label.text = str(creation.get("error", "Could not create the save."))
+		_status_label.visible = true
+		return
 
-func _on_options_button_pressed() -> void:
-	if options_scene != "":
-		get_tree().change_scene_to_file(options_scene)
-	else:
-		print("Tombol OPTIONS diklik! (Scene Options belum diisi di Inspector)")
+	var error := get_tree().change_scene_to_file(NEW_GAME_CUTSCENE_SCENE)
+	if error != OK:
+		_status_label.text = "Could not open the opening scenes."
+		_status_label.visible = true
+		push_error("MainMenu: could not load the new-game cutscene.")
 
 
 func _on_quit_button_pressed() -> void:

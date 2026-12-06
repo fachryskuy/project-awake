@@ -23,9 +23,9 @@ var _target_active: bool = false
 var _target_time_left: float = 0.0
 var _spawn_time_left: float = 0.0
 var _health_depleted: bool = false
-var _health_fill_style: StyleBoxFlat
+var _health_tween: Tween
 
-@onready var _health_bar: ProgressBar = %HealthBar
+@onready var _health_heart: TextureProgressBar = %HealthHeart
 @onready var _health_value: Label = %HealthValue
 @onready var _circle: BreathTargetCircle = %RhythmCircle
 
@@ -33,17 +33,11 @@ var _health_fill_style: StyleBoxFlat
 func _ready() -> void:
 	max_health = maxf(max_health, 1.0)
 	health = clampf(starting_health, 0.0, max_health)
-	_health_bar.max_value = max_health
 	_circle.size = target_size
 	_circle.visible = false
 
-	var health_fill := _health_bar.get_theme_stylebox("fill")
-	if health_fill is StyleBoxFlat:
-		_health_fill_style = health_fill.duplicate()
-		_health_bar.add_theme_stylebox_override("fill", _health_fill_style)
-
 	_spawn_time_left = maxf(first_target_delay_seconds, 0.0)
-	_update_health_ui()
+	_update_health_ui(false)
 	health_changed.emit(health)
 
 
@@ -86,7 +80,7 @@ func restore_save_state(state: Dictionary) -> void:
 	_health_depleted = bool(state.get("depleted", health <= 0.0))
 	running = not _health_depleted
 	_target_active = false
-	_update_health_ui()
+	_update_health_ui(false)
 	_update_target_visibility()
 	health_changed.emit(health)
 	if _health_depleted:
@@ -148,17 +142,15 @@ func _update_target_visibility() -> void:
 	_circle.visible = running and _target_active
 
 
-func _update_health_ui() -> void:
-	_health_bar.max_value = max_health
-	_health_bar.value = health
-	_health_value.text = str(roundi(health))
-	if _health_fill_style == null:
-		return
-
+func _update_health_ui(animate: bool = true) -> void:
 	var ratio := clampf(health / max_health, 0.0, 1.0)
-	if ratio > 0.5:
-		_health_fill_style.bg_color = Color("#34d399")
-	elif ratio > 0.25:
-		_health_fill_style.bg_color = Color("#fbbf24")
+	_health_value.text = str(roundi(ratio * 100.0)) + "%"
+	_health_heart.max_value = max_health
+	if _health_tween != null and _health_tween.is_running():
+		_health_tween.kill()
+	if animate:
+		_health_tween = create_tween()
+		_health_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_health_tween.tween_property(_health_heart, "value", health, 0.6)
 	else:
-		_health_fill_style.bg_color = Color("#f87171")
+		_health_heart.value = health

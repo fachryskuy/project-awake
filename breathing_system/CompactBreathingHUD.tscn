@@ -1,23 +1,17 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://csb567tchw2ej"]
 
-[ext_resource type="Script" path="res://breathing_system/breath_target_system.gd" id="1_main"]
-[ext_resource type="Script" path="res://breathing_system/breath_target_circle.gd" id="2_circle"]
+[ext_resource type="Script" uid="uid://btsmsw32tlefj" path="res://breathing_system/breath_target_system.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://x30wuw3f2umw" path="res://breathing_system/breath_target_circle.gd" id="2_circle"]
+[ext_resource type="FontFile" uid="uid://bfk20isl8i0fk" path="res://assets/fonts/ANTQUAI.TTF" id="3_vndf6"]
+[ext_resource type="Texture2D" uid="uid://cviv1vvn12xmd" path="res://assets/breath_ui/breath_hp.png" id="5_hp_outline"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
-bg_color = Color(0.027451, 0.0431373, 0.0705882, 0.62)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_pyd8l"]
+load_path = "res://.godot/imported/breath_hp_fill.png-9d9317f691724494640df4f20e8c5423.ctex"
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
-bg_color = Color(0.203922, 0.827451, 0.6, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[sub_resource type="LabelSettings" id="LabelSettings_li1ks"]
+font = ExtResource("3_vndf6")
 
-[node name="CompactBreathingHUD" type="Control"]
+[node name="CompactBreathingHUD" type="Control" unique_id=367399128]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -27,54 +21,48 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_main")
 
-[node name="HealthRow" type="HBoxContainer" parent="."]
+[node name="HealthRow" type="HBoxContainer" parent="." unique_id=553423841]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -160.0
-offset_top = 14.0
-offset_right = 160.0
-offset_bottom = 40.0
+offset_left = -568.0
+offset_top = 11.0
+offset_right = -440.0
+offset_bottom = 69.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
+alignment = 1
 
-[node name="HealthCaption" type="Label" parent="HealthRow"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.560784, 0.65098, 0.701961, 1)
-theme_override_font_sizes/font_size = 12
-text = "HP"
-vertical_alignment = 1
-
-[node name="HealthBar" type="ProgressBar" parent="HealthRow"]
+[node name="HealthHeart" type="TextureProgressBar" parent="HealthRow" unique_id=1817867364]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 10)
+custom_minimum_size = Vector2(54, 49)
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
 mouse_filter = 2
-max_value = 100.0
 value = 100.0
-show_percentage = false
-theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+fill_mode = 3
+texture_under = ExtResource("5_hp_outline")
+texture_progress = SubResource("CompressedTexture2D_pyd8l")
+texture_progress_offset = Vector2(3.9, 3.7)
+tint_under = Color(0.58, 0.65, 0.72, 0.9)
+tint_progress = Color(0.9999998, 0.21847701, 0.087820716, 1)
 
-[node name="HealthValue" type="Label" parent="HealthRow"]
+[node name="HealthValue" type="Label" parent="HealthRow" unique_id=1802299551]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 0)
+custom_minimum_size = Vector2(32, 0)
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
 theme_override_font_sizes/font_size = 12
-text = "100"
+text = "100%"
+label_settings = SubResource("LabelSettings_li1ks")
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="RhythmCircle" type="Control" parent="."]
+[node name="RhythmCircle" type="Control" parent="." unique_id=1867723268]
 unique_name_in_owner = true
 z_index = -1
+anchors_preset = 0
 offset_right = 96.0
 offset_bottom = 96.0
 script = ExtResource("2_circle")

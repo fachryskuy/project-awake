@@ -4,14 +4,16 @@ extends Node2D
 signal stomach_progress_changed(value: float)
 
 const RESPAWN_DELAY_SECONDS := 1.0
+const MAX_STOMACH_PROGRESS := 100.0
 
-@onready var _stomach_bar: ProgressBar = $StomachBar
+@onready var _stomach_label: Label = $StomachLabel
 @onready var _spawn_point: Marker2D = $SpawnPoint
 @onready var _throat_area: Area2D = $Rahmat/ThroatArea
 @onready var _jaw: EatingJaw = $Rahmat/Jaw
 @onready var _eating_wall: CollisionShape2D = $Rahmat/EatingAreaWall/CollisionShape2D
 
 var _is_exiting := false
+var _stomach_progress := 0.0
 var _dragging_food: EatingFood
 var _dragging_jaw := false
 var _food_drag_offset := Vector2.ZERO
@@ -28,7 +30,8 @@ func _ready() -> void:
 
 
 func set_stomach_progress(value: float) -> void:
-	_stomach_bar.value = clampf(value, 0.0, _stomach_bar.max_value)
+	_stomach_progress = clampf(value, 0.0, MAX_STOMACH_PROGRESS)
+	_update_stomach_label()
 
 
 func _input(event: InputEvent) -> void:
@@ -107,7 +110,7 @@ func _point_inside_area(area: Area2D, point: Vector2) -> bool:
 
 
 func _spawn_food() -> void:
-	if _is_exiting or _stomach_bar.value >= _stomach_bar.max_value:
+	if _is_exiting or _stomach_progress >= MAX_STOMACH_PROGRESS:
 		return
 
 	var food_scene: PackedScene = preload("res://Scene/eating_food.tscn")
@@ -194,10 +197,15 @@ func _on_food_gone() -> void:
 
 
 func _on_food_chewed(amount: float) -> void:
-	var previous_value := _stomach_bar.value
-	_stomach_bar.value = minf(previous_value + amount, _stomach_bar.max_value)
-	if _stomach_bar.value != previous_value:
-		stomach_progress_changed.emit(_stomach_bar.value)
+	var previous_value := _stomach_progress
+	_stomach_progress = clampf(previous_value + amount, 0.0, MAX_STOMACH_PROGRESS)
+	if _stomach_progress != previous_value:
+		_update_stomach_label()
+		stomach_progress_changed.emit(_stomach_progress)
+
+
+func _update_stomach_label() -> void:
+	_stomach_label.text = "%d%%" % roundi(_stomach_progress)
 
 
 func _exit_tree() -> void:

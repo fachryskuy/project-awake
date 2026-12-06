@@ -1,8 +1,8 @@
 extends Control
 
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
-const DRY_EYE_DAMAGE_PER_SECOND := 5.0
-const DRYNESS_DAMAGE_THRESHOLD := 0.5
+const DRY_EYE_DAMAGE_PER_SECOND := 10.0
+const DRYNESS_DAMAGE_THRESHOLD := 0.8
 const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
 const MENU_SCENE := "res://Scene/main_menu.tscn"
@@ -18,6 +18,9 @@ const LEVEL_DEFINITIONS := [
 @onready var _typing: TypingSystem = $TypingSystem
 @onready var _difficulty: DifficultyDirector = $DifficultyDirector
 @onready var _game_over: Control = %GameOverOverlay
+@onready var _game_over_background: TextureRect = %GameOverBackground
+@onready var _game_over_dim: ColorRect = $GameOverOverlay/Dim
+@onready var _game_over_center: CenterContainer = $GameOverOverlay/CenterContainer
 @onready var _game_over_title: Label = $GameOverOverlay/CenterContainer/VBox/Title
 @onready var _game_over_score: Label = %GameOverScoreLabel
 @onready var _score_label: Label = %ScoreLabel
@@ -161,8 +164,8 @@ func _fit_background_to_viewport() -> void:
 		(viewport_size.x + BACKGROUND_PARALLAX_DISTANCE) / texture_size.x,
 		viewport_size.y / texture_size.y
 	)
-	_background.scale = Vector2.ONE * scale_factor
-	_background_origin = viewport_size * 0.5
+	_background.scale = Vector2.ONE * scale_factor * 1.1
+	_background_origin = viewport_size * 0.5 
 	_background.position = _background_origin
 
 
@@ -247,6 +250,9 @@ func _complete_level() -> void:
 	if _level_completed or _game_over.visible:
 		return
 	_level_completed = true
+	_game_over_background.hide()
+	_game_over_dim.show()
+	_game_over_center.anchor_top = 0.0
 	_breathing.visible = false
 	var has_next_level := _current_level < LEVEL_DEFINITIONS.size()
 	var next_level := _current_level + 1 if has_next_level else 0
@@ -327,6 +333,9 @@ func _update_score() -> void:
 func _on_health_depleted() -> void:
 	_breathing.visible = false
 	_update_score()
+	_game_over_background.show()
+	_game_over_dim.hide()
+	_game_over_center.anchor_top = 0.45
 	_game_over.visible = true
 	SaveManager.end_run_session()
 	if _eating_screen == null:

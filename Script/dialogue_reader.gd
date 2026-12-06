@@ -117,7 +117,10 @@ func _show_current_line() -> void:
 	for raw_segment in line["segments"]:
 		var segment: Dictionary = raw_segment
 		segments.append(segment)
-	_show_segments(segments, String(line["speaker"]))
+	var portrait := _portrait_texture
+	if line.has("portrait"):
+		portrait = line["portrait"] as Texture2D
+	_show_segments(segments, String(line["speaker"]), portrait)
 
 
 func _start_player_input(line: Dictionary) -> void:
@@ -163,7 +166,11 @@ func _on_player_dialogue_idle() -> void:
 		_close_dialogue()
 
 
-func _show_segments(segments: Array[Dictionary], speaker: String) -> void:
+func _show_segments(
+	segments: Array[Dictionary],
+	speaker: String,
+	portrait: Texture2D
+) -> void:
 	_segments.clear()
 	var full_text := ""
 	for segment in segments:
@@ -173,8 +180,8 @@ func _show_segments(segments: Array[Dictionary], speaker: String) -> void:
 	_text_label.text = full_text
 	_text_label.visible_characters = 0
 	_speaker_label.text = speaker
-	_character_portrait.texture = _portrait_texture
-	_character_portrait.visible = _portrait_texture != null
+	_character_portrait.texture = portrait
+	_character_portrait.visible = portrait != null
 	_segment_index = 0
 	_segment_character_index = 0
 	_character_time = 0.0

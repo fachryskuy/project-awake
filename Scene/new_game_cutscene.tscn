@@ -1,0 +1,72 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://Script/new_game_cutscene.gd" id="1_cutscene"]
+[ext_resource type="Texture2D" path="res://assets/Cutscenes/Study Date/Study Date Backstory_20261206012833.jpg" id="2_study"]
+[ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="3_typing"]
+[ext_resource type="PackedScene" path="res://Scene/dialogue_box.tscn" id="4_dialogue_box"]
+
+[node name="NewGameCutscene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_cutscene")
+
+[node name="Background" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_study")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="JohanSprite" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AnnaSprite" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TypingSystem" parent="." instance=ExtResource("3_typing")]
+z_index = -1
+layout_mode = 1
+
+[node name="DialogueBox" parent="." instance=ExtResource("4_dialogue_box")]
+unique_name_in_owner = true
+[node name="BlinkOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+z_index = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

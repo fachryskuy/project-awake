@@ -1,7 +1,11 @@
 [gd_scene format=3 uid="uid://bn0h3xrlhxuof"]
 
 [ext_resource type="Script" uid="uid://brmu0lxy3rh7e" path="res://Script/eating_screen.gd" id="1_screen"]
-[ext_resource type="PackedScene" path="res://Scene/eating_world.tscn" id="2_world"]
+[ext_resource type="PackedScene" uid="uid://dt0xupq2hfh1m" path="res://Scene/eating_world.tscn" id="2_world"]
+[ext_resource type="Texture2D" uid="uid://c4pb6n4bnj0x6" path="res://assets/backgrounds/eat_bg.png" id="3_background"]
+[ext_resource type="Texture2D" path="res://assets/breath_ui/breath_return.svg" id="4_return_icon"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon_button"]
 
 [node name="EatingScreen" type="Control" unique_id=211776628]
 process_mode = 3
@@ -14,29 +18,37 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_screen")
 
-[node name="Background" type="ColorRect" parent="." unique_id=1324668030]
+[node name="Background" type="TextureRect" parent="." unique_id=1324668030]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.055, 0.07, 0.1, 1)
+mouse_filter = 2
+texture = ExtResource("3_background")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="EatingWorld" parent="." unique_id=482347574 instance=ExtResource("2_world")]
+position = Vector2(-26, -9)
+scale = Vector2(1.01, 1.01)
 
 [node name="ReturnButton" type="Button" parent="." unique_id=1112064598]
 layout_mode = 0
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -172.0
-offset_top = -54.0
-offset_right = -16.0
-offset_bottom = -16.0
-grow_horizontal = 0
-grow_vertical = 0
-text = "RETURN [ESC]"
+custom_minimum_size = Vector2(48, 48)
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 64.0
+offset_bottom = 64.0
+flat = true
+icon = ExtResource("4_return_icon")
+icon_max_width = 32
+alignment = 1
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_icon_button")
 
 [connection signal="pressed" from="ReturnButton" to="." method="_on_return_button_pressed"]

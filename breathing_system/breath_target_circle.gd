@@ -1,10 +1,10 @@
 class_name BreathTargetCircle
 extends Control
 
-@export var target_color: Color = Color("#fbbf24")
-@export var moving_color: Color = Color("#5eead4")
-@export var perfect_color: Color = Color("#34d399")
-@export var line_width: float = 4.0
+const TARGET_TEXTURE: Texture2D = preload("res://assets/breath_ui/breath_hitcircle.png")
+const APPROACH_TEXTURE: Texture2D = preload(
+	"res://assets/breath_ui/breath_approachHitcircle.png"
+)
 
 var _progress: float = 0.0
 
@@ -27,13 +27,19 @@ func contains_screen_point(screen_position: Vector2) -> bool:
 
 
 func _draw() -> void:
-	var center := size * 0.5
-	var hit_radius := minf(size.x, size.y) * 0.28
-	if hit_radius <= 0.0:
+	var hit_diameter := minf(size.x, size.y) * 0.56
+	if hit_diameter <= 0.0:
 		return
 
-	var approach_radius := lerpf(hit_radius * 1.7, hit_radius, _progress)
-	draw_circle(center, hit_radius, Color("#162a3a"))
-	draw_arc(center, hit_radius, 0.0, TAU, 64, target_color, line_width, true)
-	draw_arc(center, approach_radius, 0.0, TAU, 64, moving_color, line_width, true)
-	draw_circle(center, hit_radius * 0.28, perfect_color)
+	var approach_diameter := lerpf(hit_diameter * 1.7, hit_diameter, _progress)
+	draw_texture_rect(TARGET_TEXTURE, _centered_rect(hit_diameter), false)
+	draw_texture_rect(
+		APPROACH_TEXTURE,
+		_centered_rect(approach_diameter),
+		false
+	)
+
+
+func _centered_rect(diameter: float) -> Rect2:
+	var texture_size := Vector2.ONE * diameter
+	return Rect2((size - texture_size) * 0.5, texture_size)

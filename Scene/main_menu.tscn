@@ -8,9 +8,6 @@
 [ext_resource type="Texture2D" uid="uid://cc7ynuvpa8rv6" path="res://assets/ui/Continue_Button_Normal.png" id="6_continue_normal"]
 [ext_resource type="Texture2D" uid="uid://b283nmjmgj3bq" path="res://assets/ui/Continue_Button_Pressed.png" id="7_continue_pressed"]
 [ext_resource type="Texture2D" uid="uid://djqq63wrr68o1" path="res://assets/ui/Continue_Button_Hover.png" id="8_continue_hover"]
-[ext_resource type="Texture2D" uid="uid://cwnjcmu0d8ca6" path="res://assets/ui/Option_Button_Normal.png" id="9_option_normal"]
-[ext_resource type="Texture2D" uid="uid://c7jjh1ypoyyfk" path="res://assets/ui/Option_Button_Pressed.png" id="10_option_pressed"]
-[ext_resource type="Texture2D" uid="uid://c300jv8grem4a" path="res://assets/ui/Option_Button_Hover.png" id="11_option_hover"]
 [ext_resource type="Texture2D" uid="uid://u6vhqt062403" path="res://assets/ui/Quit_Button_Normal.png" id="12_quit_normal"]
 [ext_resource type="Texture2D" uid="uid://bb6uybshb6axt" path="res://assets/ui/Quit_Button_Pressed.png" id="13_quit_pressed"]
 [ext_resource type="Texture2D" uid="uid://dhlkjppb4ojw4" path="res://assets/ui/Quit_Button_Hover.png" id="14_quit_hover"]
@@ -107,22 +104,6 @@ texture_pressed = ExtResource("7_continue_pressed")
 texture_hover = ExtResource("8_continue_hover")
 texture_disabled = ExtResource("15_continue_disabled")
 stretch_mode = 3
-
-[node name="Control1" type="Control" parent="CenterContainer/VBoxContainer" unique_id=1873546601]
-layout_mode = 2
-
-[node name="Option_Button" type="TextureButton" parent="CenterContainer/VBoxContainer" unique_id=965551270]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 50)
-layout_mode = 2
-size_flags_horizontal = 4
-texture_normal = ExtResource("9_option_normal")
-texture_pressed = ExtResource("10_option_pressed")
-texture_hover = ExtResource("11_option_hover")
-stretch_mode = 3
-
-[node name="Control2" type="Control" parent="CenterContainer/VBoxContainer" unique_id=1275924263]
-layout_mode = 2
 
 [node name="Quit_Button" type="TextureButton" parent="CenterContainer/VBoxContainer" unique_id=967803580]
 unique_name_in_owner = true
@@ -230,7 +211,6 @@ text = "CONFIRM"
 
 [connection signal="pressed" from="CenterContainer/VBoxContainer/New_Game_Button" to="." method="_on_new_game_button_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/Continue_Button" to="." method="_on_continue_button_pressed"]
-[connection signal="pressed" from="CenterContainer/VBoxContainer/Option_Button" to="." method="_on_options_button_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/Quit_Button" to="." method="_on_quit_button_pressed"]
 [connection signal="pressed" from="ConfirmOverlay/CenterContainer/Panel/Content/Buttons/CancelConfirmButton" to="." method="_on_overwrite_cancelled"]
 [connection signal="pressed" from="ConfirmOverlay/CenterContainer/Panel/Content/Buttons/ConfirmOverwriteButton" to="." method="_on_overwrite_confirmed"]

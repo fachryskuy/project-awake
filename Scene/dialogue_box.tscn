@@ -1,0 +1,84 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Texture2D" uid="uid://52dljokl257e" path="res://assets/ui/TextBox_Awake (1).png" id="1_textbox"]
+[ext_resource type="Script" uid="uid://comdn538gscd1" path="res://Script/dialogue_reader.gd" id="2_dialogue_reader"]
+[ext_resource type="FontFile" uid="uid://djydrdbyj3svk" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="3_bold"]
+[ext_resource type="FontFile" uid="uid://drga7ie768jr7" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="4_italic"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_dialogue"]
+font = ExtResource("3_bold")
+
+[sub_resource type="LabelSettings" id="LabelSettings_speaker"]
+font = ExtResource("4_italic")
+
+[node name="DialogueBox" type="Control"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_dialogue_reader")
+
+[node name="Artwork" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("1_textbox")
+stretch_mode = 5
+
+[node name="CharacterPortrait" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.119
+anchor_top = 0.79
+anchor_right = 0.21700001
+anchor_bottom = 0.96300006
+offset_left = -0.08799744
+offset_top = 0.07998657
+offset_right = 0.015991211
+offset_bottom = -0.024047852
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialogueText" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.216
+anchor_top = 0.78900003
+anchor_right = 0.87000006
+anchor_bottom = 0.96300006
+offset_left = 0.16799927
+offset_top = -0.2720337
+offset_right = 0.15997314
+offset_bottom = 0.095947266
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+label_settings = SubResource("LabelSettings_dialogue")
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Name" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.11800001
+anchor_top = 0.67600006
+anchor_right = 0.321
+anchor_bottom = 0.74700004
+offset_left = 2.0639954
+offset_top = -0.048034668
+offset_right = -1.7920227
+offset_bottom = -3.0560303
+label_settings = SubResource("LabelSettings_speaker")

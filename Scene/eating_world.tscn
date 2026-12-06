@@ -1,48 +1,31 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://dt0xupq2hfh1m"]
 
-[ext_resource type="Script" path="res://Script/eating_world.gd" id="1_world"]
-[ext_resource type="PackedScene" path="res://Scene/eating_character.tscn" id="2_character"]
+[ext_resource type="Script" uid="uid://dt8rdh4s1b324" path="res://Script/eating_world.gd" id="1_world"]
+[ext_resource type="PackedScene" uid="uid://cmkvdoid4ce20" path="res://Scene/eating_character.tscn" id="2_character"]
+[ext_resource type="FontFile" uid="uid://b80hyu2w7qruk" path="res://assets/fonts/ANTQUABI.TTF" id="3_83i74"]
 
-[sub_resource type="StyleBoxFlat" id="StomachBackground"]
-bg_color = Color(0.055, 0.07, 0.1, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.42, 0.48, 0.56, 1)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
+[sub_resource type="LabelSettings" id="LabelSettings_li1ks"]
+font = ExtResource("3_83i74")
+font_size = 200
 
-[sub_resource type="StyleBoxFlat" id="StomachFill"]
-bg_color = Color(0.91, 0.31, 0.4, 1)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
-
-[node name="EatingWorld" type="Node2D"]
+[node name="EatingWorld" type="Node2D" unique_id=1844434884]
 process_mode = 3
 script = ExtResource("1_world")
 
-[node name="Rahmat" parent="." instance=ExtResource("2_character")]
+[node name="Rahmat" parent="." unique_id=1032969792 instance=ExtResource("2_character")]
 position = Vector2(60, 6)
 
-[node name="SpawnPoint" type="Marker2D" parent="."]
+[node name="SpawnPoint" type="Marker2D" parent="." unique_id=1692137011]
 position = Vector2(152, 178)
 
-[node name="StomachBar" type="ProgressBar" parent="."]
+[node name="StomachLabel" type="Label" parent="." unique_id=248971680]
 custom_minimum_size = Vector2(300, 36)
-offset_left = 37.0
-offset_top = 19.0
-offset_right = 337.0
-offset_bottom = 55.0
-max_value = 100.0
-value = 0.0
-show_percentage = true
+offset_left = 57.0
+offset_top = 407.0
+offset_right = 357.0
+offset_bottom = 649.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 16
-theme_override_styles/background = SubResource("StomachBackground")
-theme_override_styles/fill = SubResource("StomachFill")
-
+text = "0%"
+label_settings = SubResource("LabelSettings_li1ks")
+vertical_alignment = 1

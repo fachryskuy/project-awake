@@ -6,6 +6,7 @@ const DRYNESS_DAMAGE_THRESHOLD := 1
 const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
 const MENU_SCENE := "res://Scene/main_menu.tscn"
+const ENDING_SCENE := "res://Scene/ending_cutscene.tscn"
 const EATING_SCREEN_SCENE := preload("res://Scene/eating_screen.tscn")
 const TUTORIAL_SCENE := preload("res://Scene/tutorial_overlay.tscn")
 const TUTORIAL_LEVEL := 1
@@ -369,15 +370,11 @@ func _complete_level() -> void:
 		_start_next_level()
 		return
 
-	_game_over_background.hide()
-	_game_over_dim.show()
-	_game_over_center.anchor_top = 0.0
-	_game_over_center.anchor_bottom = 1.0
-	_game_over_title.text = "GAME COMPLETE!"
-	_game_over_title.add_theme_color_override("font_color", title_color)
-	_next_level_button.hide()
-	_game_over.visible = true
-	GameManager.game_over()
+	_game_music.stop()
+	GameManager.begin_transition()
+	var error := get_tree().change_scene_to_file(ENDING_SCENE)
+	if error != OK:
+		push_error("Main: could not load the ending cutscene scene.")
 
 
 func _input(event: InputEvent) -> void:

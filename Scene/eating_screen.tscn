@@ -31,8 +31,8 @@ expand_mode = 1
 stretch_mode = 6
 
 [node name="EatingWorld" parent="." unique_id=482347574 instance=ExtResource("2_world")]
-position = Vector2(-26, -9)
-scale = Vector2(1.01, 1.01)
+position = Vector2(-29, -10)
+scale = Vector2(1.123, 1.123)
 
 [node name="ReturnButton" type="Button" parent="." unique_id=1112064598]
 layout_mode = 0

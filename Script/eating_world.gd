@@ -70,7 +70,7 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_falling_food) and _top_boundary.disabled:
 		var food_shape := _falling_food.get_node("CollisionShape2D") as CollisionShape2D
 		var rectangle := food_shape.shape as RectangleShape2D
-		if _falling_food.global_position.y - rectangle.size.y * 0.5 > 2.0:
+		if _falling_food.global_position.y - rectangle.size.y * 0.5 * absf(_falling_food.global_scale.y) > 2.0:
 			_top_boundary.set_deferred("disabled", false)
 			_falling_food = null
 
@@ -147,8 +147,8 @@ func _get_food_drag_right_limit(food: EatingFood) -> float:
 	var wall_shape := _eating_wall.shape as RectangleShape2D
 	var food_collision := food.get_node("CollisionShape2D") as CollisionShape2D
 	var food_shape := food_collision.shape as RectangleShape2D
-	var wall_left := _eating_wall.global_position.x - wall_shape.size.x * 0.5
-	return wall_left - food_shape.size.x * 0.5
+	var wall_left := _eating_wall.global_position.x - wall_shape.size.x * 0.5 * absf(_eating_wall.global_scale.x)
+	return wall_left - food_shape.size.x * 0.5 * absf(food_collision.global_scale.x)
 
 
 func _create_world_boundaries() -> void:
@@ -175,25 +175,29 @@ func _add_boundary_shape(parent: StaticBody2D, shape_name: String) -> CollisionS
 
 func _update_world_boundaries() -> void:
 	var viewport_size := get_viewport_rect().size
+	var top_left := to_local(Vector2.ZERO)
+	var bottom_right := to_local(viewport_size)
+	var local_size := bottom_right - top_left
+	var local_center := (top_left + bottom_right) * 0.5
 	_set_boundary(
 		_left_boundary,
-		Vector2(100.0, viewport_size.y + 200.0),
-		Vector2(-50.0, viewport_size.y * 0.5)
+		Vector2(100.0, local_size.y + 200.0),
+		Vector2(top_left.x - 50.0, local_center.y)
 	)
 	_set_boundary(
 		_right_boundary,
-		Vector2(100.0, viewport_size.y + 200.0),
-		Vector2(viewport_size.x + 50.0, viewport_size.y * 0.5)
+		Vector2(100.0, local_size.y + 200.0),
+		Vector2(bottom_right.x + 50.0, local_center.y)
 	)
 	_set_boundary(
 		_top_boundary,
-		Vector2(viewport_size.x + 200.0, 100.0),
-		Vector2(viewport_size.x * 0.5, -50.0)
+		Vector2(local_size.x + 200.0, 100.0),
+		Vector2(local_center.x, top_left.y - 50.0)
 	)
 	_set_boundary(
 		_floor_boundary,
-		Vector2(viewport_size.x + 200.0, 100.0),
-		Vector2(viewport_size.x * 0.5, viewport_size.y + 50.0)
+		Vector2(local_size.x + 200.0, 100.0),
+		Vector2(local_center.x, bottom_right.y + 50.0)
 	)
 
 

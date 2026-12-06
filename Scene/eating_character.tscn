@@ -32,6 +32,7 @@ size = Vector2(195.65625, 800)
 [node name="Rahmat" type="Node2D" unique_id=595684961]
 
 [node name="UnmovableMouthSprite" type="Sprite2D" parent="." unique_id=970649203]
+position = Vector2(468, 0)
 z_index = 1
 texture = ExtResource("2_unmovable_mouth")
 centered = false
@@ -56,7 +57,7 @@ chew_zone = NodePath("../ChewZone")
 
 [node name="JawVisual" type="Sprite2D" parent="Jaw" unique_id=375004850]
 material = SubResource("Material_movable_mouth")
-position = Vector2(0, -100)
+position = Vector2(471, -162)
 texture = ExtResource("3_movable_mouth")
 centered = false
 

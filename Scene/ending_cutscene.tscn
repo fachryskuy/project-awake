@@ -1,0 +1,149 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://Script/ending_cutscene.gd" id="1_ending"]
+[ext_resource type="Texture2D" path="res://assets/Ending/Ending Game_berhadapan.jpg" id="2_berhadapan"]
+[ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="3_typing"]
+[ext_resource type="PackedScene" path="res://Scene/dialogue_box.tscn" id="4_dialogue_box"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/Ingame Music.mp3" id="5_ingame_music"]
+[ext_resource type="FontFile" path="res://assets/fonts/LibreBaskerville-Bold.ttf" id="6_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="7_italic"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_title"]
+font = ExtResource("6_bold")
+font_size = 56
+font_color = Color(1, 1, 1, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_subtitle"]
+font = ExtResource("7_italic")
+font_size = 22
+font_color = Color(0.86, 0.86, 0.86, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_normal"]
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
+bg_color = Color(0.12, 0.12, 0.14, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.85, 0.85, 0.7)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
+content_margin_left = 28.0
+content_margin_top = 12.0
+content_margin_right = 28.0
+content_margin_bottom = 12.0
+bg_color = Color(0.22, 0.22, 0.26, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="EndingCutscene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ending")
+
+[node name="InGameMusic" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_ingame_music")
+volume_db = -15.0
+
+[node name="Background" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_berhadapan")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TypingSystem" parent="." instance=ExtResource("3_typing")]
+z_index = -1
+layout_mode = 1
+
+[node name="DialogueBox" parent="." instance=ExtResource("4_dialogue_box")]
+unique_name_in_owner = true
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+z_index = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="EndingOverlay" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 3
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterContainer" type="CenterContainer" parent="EndingOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="EndingOverlay/CenterContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="EndingOverlay/CenterContainer/VBox"]
+layout_mode = 2
+text = "THE END"
+label_settings = SubResource("LabelSettings_title")
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="EndingOverlay/CenterContainer/VBox"]
+layout_mode = 2
+text = "Terima kasih telah bermain."
+label_settings = SubResource("LabelSettings_subtitle")
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="EndingOverlay/CenterContainer/VBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+
+[node name="MenuButton" type="Button" parent="EndingOverlay/CenterContainer/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("6_bold")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_button_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/focus = SubResource("StyleBoxFlat_button_hover")
+text = "Kembali ke Main Menu"

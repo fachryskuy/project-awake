@@ -1,6 +1,5 @@
 extends Control
 
-const PIXEL_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
 const NEW_GAME_CUTSCENE_SCENE := "res://Scene/new_game_cutscene.tscn"
 
 @export_file("*.tscn") var gameplay_scene: String = "res://Scene/main.tscn"
@@ -10,16 +9,13 @@ const NEW_GAME_CUTSCENE_SCENE := "res://Scene/new_game_cutscene.tscn"
 @onready var _status_label: Label = %StatusLabel
 @onready var _confirm_overlay: Control = %ConfirmOverlay
 @onready var _confirm_label: Label = %ConfirmLabel
-@onready var _cancel_confirm_button: Button = %CancelConfirmButton
-@onready var _confirm_overwrite_button: Button = %ConfirmOverwriteButton
+@onready var _confirm_desc_image: TextureRect = %ConfirmDescImage
 @onready var _intro_fade: ColorRect = $IntroFade
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_confirm_overlay.visible = false
-	_style_confirm_button(_cancel_confirm_button)
-	_style_confirm_button(_confirm_overwrite_button)
 	refresh_save_state()
 	var tween := create_tween()
 	tween.tween_property(_intro_fade, "color:a", 0.0, 0.8)
@@ -82,19 +78,15 @@ func _on_continue_button_pressed() -> void:
 
 
 func _show_overwrite_confirmation(summary: Dictionary) -> void:
-	if str(summary.get("status", "")) == SaveManager.STATUS_INVALID:
+	var is_invalid := str(summary.get("status", "")) == SaveManager.STATUS_INVALID
+	# Save normal: pakai gambar deskripsi. Save rusak: pakai teks khusus.
+	_confirm_desc_image.visible = not is_invalid
+	_confirm_label.visible = is_invalid
+	if is_invalid:
 		_confirm_label.text = (
-			"An unreadable or unsupported save file was found.\n"
-			+ "Starting a new game will replace it.\n"
-			+ "The existing file is kept until you start."
-		)
-	else:
-		_confirm_label.text = (
-			"Starting a new game will overwrite your existing save.\n"
-			+ "Your current progress is kept until you start."
+			"File save tidak bisa dibaca. Memulai game baru akan menggantinya."
 		)
 	_confirm_overlay.visible = true
-	_cancel_confirm_button.grab_focus()
 
 
 func _on_overwrite_confirmed() -> void:
@@ -139,48 +131,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			_on_overwrite_cancelled()
-
-
-func _style_confirm_button(button: Button) -> void:
-	button.add_theme_font_override("font", PIXEL_FONT)
-	button.add_theme_font_size_override("font_size", 11)
-	button.add_theme_color_override("font_color", Color(0.905, 0.858, 0.776, 1.0))
-	button.add_theme_color_override("font_hover_color", Color(1.0, 0.968, 0.909, 1.0))
-	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.968, 0.909, 1.0))
-	button.add_theme_stylebox_override(
-		"normal", _make_style(Color(0, 0, 0, 0), Color(0.796, 0.725, 0.627, 0.5))
-	)
-	button.add_theme_stylebox_override(
-		"hover", _make_style(Color(0.949, 0.917, 0.847, 0.1), Color(0.949, 0.917, 0.847, 0.9))
-	)
-	button.add_theme_stylebox_override(
-		"pressed", _make_style(Color(0.949, 0.917, 0.847, 0.18), Color(0.949, 0.917, 0.847, 1.0))
-	)
-	button.add_theme_stylebox_override("focus", _make_focus_style())
-
-
-func _make_style(background: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	return style
-
-
-func _make_focus_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0, 0, 0, 0)
-	style.border_color = Color(0.949, 0.917, 0.847, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
-	style.draw_center = false
-	style.expand_margin_left = 3.0
-	style.expand_margin_top = 3.0
-	style.expand_margin_right = 3.0
-	style.expand_margin_bottom = 3.0
-	return style

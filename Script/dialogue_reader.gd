@@ -4,11 +4,21 @@ extends Control
 signal dialogue_finished
 
 const DEFAULT_CHARACTERS_PER_SECOND := 2.0
+## Auto next: jeda setelah satu kalimat tampil penuh sebelum lanjut sendiri.
+const AUTO_BASE_SECONDS := 1.5
+const AUTO_SECONDS_PER_CHARACTER := 0.03
+const AUTO_MAX_SECONDS := 4.0
+const AUTO_ON_COLOR := Color(0.984, 0.749, 0.141, 1.0)
+const AUTO_OFF_COLOR := Color(0.65, 0.65, 0.65, 1.0)
+
+## Disimpan statis supaya pilihan Auto tetap terbawa ke level berikutnya selama game terbuka.
+static var _auto_enabled := false
 
 @onready var _speaker_label: Label = $Name
 @onready var _text_label: Label = $DialogueText
 @onready var _character_portrait: TextureRect = $CharacterPortrait
 @onready var _continue_arrow: Label = $ContinueArrow
+@onready var _auto_button: Button = $AutoButton
 @onready var _player_typing: TypingSystem = $"../TypingSystem"
 
 var _lines: Array[Dictionary] = []
@@ -28,10 +38,14 @@ var _tween: Tween
 var _continue_arrow_tween: Tween
 var _continue_arrow_top: float
 var _continue_arrow_bottom: float
+var _auto_wait := -1.0
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_update_pivot)
+	_auto_button.button_pressed = _auto_enabled
+	_auto_button.toggled.connect(_on_auto_toggled)
+	_update_auto_button()
 	_player_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
 	_player_typing.idle_entered.connect(_on_player_dialogue_idle)
 	_continue_arrow_top = _continue_arrow.offset_top
@@ -41,6 +55,40 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_process_typing(delta)
+	_process_auto_advance(delta)
+
+
+func _process_auto_advance(delta: float) -> void:
+	if not _auto_enabled or _auto_wait < 0.0:
+		return
+	if not _is_active or _is_typing or _is_closing or _player_input_pending:
+		return
+	_auto_wait -= delta
+	if _auto_wait <= 0.0:
+		_auto_wait = -1.0
+		_advance()
+
+
+func _get_auto_delay() -> float:
+	var length := _text_label.text.length()
+	return minf(AUTO_BASE_SECONDS + length * AUTO_SECONDS_PER_CHARACTER, AUTO_MAX_SECONDS)
+
+
+func _on_auto_toggled(enabled: bool) -> void:
+	_auto_enabled = enabled
+	SfxManager.play_click(-8.0)
+	_update_auto_button()
+	# Kalau kalimat sudah tampil penuh saat Auto dinyalakan, lanjut tidak lama kemudian.
+	if enabled and _is_active and not _is_typing and _continue_arrow.visible:
+		_auto_wait = minf(_get_auto_delay(), 1.0)
+
+
+func _update_auto_button() -> void:
+	_auto_button.text = "Auto ●" if _auto_enabled else "Auto ○"
+	var color := AUTO_ON_COLOR if _auto_enabled else AUTO_OFF_COLOR
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		_auto_button.add_theme_color_override(state, color)
+	_auto_button.tooltip_text = "Auto next: %s" % ("ON" if _auto_enabled else "OFF")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -53,6 +101,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _is_typing:
+		# Fast forward: tampilkan sisa teks kalimat ini sekaligus.
+		_finish_typing()
 		get_viewport().set_input_as_handled()
 		return
 
@@ -269,6 +319,18 @@ func _process_typing(delta: float) -> void:
 	_show_continue_arrow()
 
 
+func _finish_typing() -> void:
+	if not _is_typing:
+		return
+	_text_label.visible_characters = -1
+	_segment_index = _segments.size()
+	_segment_character_index = 0
+	_character_time = 0.0
+	_pause_remaining = -1.0
+	_is_typing = false
+	_show_continue_arrow()
+
+
 func _advance() -> void:
 	if _is_typing:
 		return
@@ -295,6 +357,8 @@ func _close_dialogue() -> void:
 
 
 func _show_continue_arrow() -> void:
+	# Panah muncul = kalimat sudah tampil penuh, jadi mulai hitung mundur Auto.
+	_auto_wait = _get_auto_delay()
 	if _continue_arrow_tween != null and _continue_arrow_tween.is_running():
 		_continue_arrow_tween.kill()
 	_continue_arrow.offset_top = _continue_arrow_top
@@ -329,6 +393,7 @@ func _show_continue_arrow() -> void:
 
 
 func _hide_continue_arrow() -> void:
+	_auto_wait = -1.0
 	if _continue_arrow_tween != null and _continue_arrow_tween.is_running():
 		_continue_arrow_tween.kill()
 	_continue_arrow.offset_top = _continue_arrow_top

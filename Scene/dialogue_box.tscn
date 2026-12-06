@@ -100,3 +100,21 @@ theme_override_font_sizes/font_size = 18
 text = "▼"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="AutoButton" type="Button" parent="." unique_id=1735204811]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.77
+anchor_top = 0.898
+anchor_right = 0.832
+anchor_bottom = 0.934
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("4_italic")
+theme_override_font_sizes/font_size = 16
+toggle_mode = true
+text = "Auto ○"
+flat = true
+alignment = 2

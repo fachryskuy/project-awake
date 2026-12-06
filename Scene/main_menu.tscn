@@ -1,39 +1,27 @@
 [gd_scene format=3 uid="uid://bfj2jlvaya837"]
 
 [ext_resource type="Script" uid="uid://c2obx26rqfgoq" path="res://Script/main_menu.gd" id="1_ftydy"]
-[ext_resource type="FontFile" uid="uid://djc7u4fvouqsg" path="res://assets/fonts/PressStart2P-Regular.ttf" id="2_pvidh"]
-[ext_resource type="Texture2D" uid="uid://bi5miaejao0r5" path="res://assets/ui/New_Game_Button_Normal.png" id="3_new_normal"]
-[ext_resource type="Texture2D" uid="uid://dwbpfen78jj4f" path="res://assets/ui/New_Game_Button_Pressed.png" id="4_new_pressed"]
-[ext_resource type="Texture2D" uid="uid://dbxbdemwjn301" path="res://assets/ui/New_Game_Button_Hover.png" id="5_new_hover"]
-[ext_resource type="Texture2D" uid="uid://cc7ynuvpa8rv6" path="res://assets/ui/Continue_Button_Normal.png" id="6_continue_normal"]
-[ext_resource type="Texture2D" uid="uid://b283nmjmgj3bq" path="res://assets/ui/Continue_Button_Pressed.png" id="7_continue_pressed"]
-[ext_resource type="Texture2D" uid="uid://djqq63wrr68o1" path="res://assets/ui/Continue_Button_Hover.png" id="8_continue_hover"]
-[ext_resource type="Texture2D" uid="uid://u6vhqt062403" path="res://assets/ui/Quit_Button_Normal.png" id="12_quit_normal"]
-[ext_resource type="Texture2D" uid="uid://bb6uybshb6axt" path="res://assets/ui/Quit_Button_Pressed.png" id="13_quit_pressed"]
-[ext_resource type="Texture2D" uid="uid://dhlkjppb4ojw4" path="res://assets/ui/Quit_Button_Hover.png" id="14_quit_hover"]
-[ext_resource type="Texture2D" uid="uid://2te0l2u2c2pu" path="res://assets/ui/Continue_Button_Disabled.png" id="15_continue_disabled"]
 [ext_resource type="AudioStream" uid="uid://b7qyvx2wno6a8" path="res://assets/audio/music/MainMenuBGM.mp3" id="16_menu_music"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/background.png" id="20_menu_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/title.png" id="21_menu_title"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/newgame_normal.png" id="22_new_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/newgame_hover.png" id="23_new_hover"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/continue_normal.png" id="24_continue_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/continue_hover.png" id="25_continue_hover"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/continue_disabled.png" id="26_continue_disabled"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/quit_normal.png" id="27_quit_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/main_menu/quit_hover.png" id="28_quit_hover"]
 
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/window_question.png" id="30_ow_window"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/ovr_save.png" id="31_ow_title"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/ovr_save_desc.png" id="32_ow_desc"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/yes_normal.png" id="33_ow_yes"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/yes_hover.png" id="34_ow_yes_hover"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/no_normal.png" id="35_ow_no"]
+[ext_resource type="Texture2D" path="res://assets/ui/overwrite_window/no_hover.png" id="36_ow_no_hover"]
+[ext_resource type="FontFile" path="res://assets/fonts/BKANT.TTF" id="37_bkant"]
 [sub_resource type="SystemFont" id="SystemFont_notice"]
 font_names = PackedStringArray("American Typewriter", "Courier New", "Courier", "Liberation Mono", "DejaVu Sans Mono", "monospace")
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_panel"]
-content_margin_left = 28.0
-content_margin_top = 24.0
-content_margin_right = 28.0
-content_margin_bottom = 24.0
-bg_color = Color(0.0784314, 0.0588235, 0.0470588, 0.98)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.94902, 0.917647, 0.847059, 0.75)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-shadow_color = Color(0, 0, 0, 0.55)
-shadow_size = 18
 
 [node name="MainMenu" type="Control" unique_id=1946025328]
 layout_mode = 3
@@ -49,71 +37,72 @@ stream = ExtResource("16_menu_music")
 volume_db = 5.0
 autoplay = true
 
-[node name="Background" type="ColorRect" parent="." unique_id=1859616296]
+[node name="Background" type="TextureRect" parent="." unique_id=1859616296]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.7058824, 1, 1, 1)
+mouse_filter = 2
+texture = ExtResource("20_menu_bg")
+expand_mode = 1
+stretch_mode = 6
 
-[node name="CenterContainer" type="CenterContainer" parent="." unique_id=1241645590]
+[node name="Menu" type="Control" parent="." unique_id=1241645590]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer" unique_id=1990158409]
-layout_mode = 2
-theme_override_constants/separation = 12
+[node name="Title" type="TextureRect" parent="Menu" unique_id=1395763493]
+layout_mode = 0
+offset_left = 55.0
+offset_top = 49.0
+offset_right = 563.0
+offset_bottom = 257.0
+mouse_filter = 2
+texture = ExtResource("21_menu_title")
 
-[node name="Judul_Game" type="Label" parent="CenterContainer/VBoxContainer" unique_id=1395763493]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.23, 0.13662, 0.0966, 1)
-theme_override_fonts/font = ExtResource("2_pvidh")
-theme_override_font_sizes/font_size = 60
-text = "Project Awake"
-horizontal_alignment = 1
-
-[node name="Control3" type="Control" parent="CenterContainer/VBoxContainer" unique_id=1020752191]
-layout_mode = 2
-
-[node name="New_Game_Button" type="TextureButton" parent="CenterContainer/VBoxContainer" unique_id=1352511695]
+[node name="New_Game_Button" type="TextureButton" parent="Menu" unique_id=1352511695]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 50)
-layout_mode = 2
-size_flags_horizontal = 4
-texture_normal = ExtResource("3_new_normal")
-texture_pressed = ExtResource("4_new_pressed")
-texture_hover = ExtResource("5_new_hover")
-stretch_mode = 3
+layout_mode = 0
+offset_left = 143.0
+offset_top = 332.0
+offset_right = 466.0
+offset_bottom = 402.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("22_new_normal")
+texture_pressed = ExtResource("23_new_hover")
+texture_hover = ExtResource("23_new_hover")
 
-[node name="Control" type="Control" parent="CenterContainer/VBoxContainer" unique_id=865017244]
-layout_mode = 2
-
-[node name="Continue_Button" type="TextureButton" parent="CenterContainer/VBoxContainer" unique_id=501302487]
+[node name="Continue_Button" type="TextureButton" parent="Menu" unique_id=501302487]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 50)
-layout_mode = 2
-size_flags_horizontal = 4
-texture_normal = ExtResource("6_continue_normal")
-texture_pressed = ExtResource("7_continue_pressed")
-texture_hover = ExtResource("8_continue_hover")
-texture_disabled = ExtResource("15_continue_disabled")
-stretch_mode = 3
+layout_mode = 0
+offset_left = 188.0
+offset_top = 432.0
+offset_right = 409.0
+offset_bottom = 503.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("24_continue_normal")
+texture_pressed = ExtResource("25_continue_hover")
+texture_hover = ExtResource("25_continue_hover")
+texture_disabled = ExtResource("26_continue_disabled")
 
-[node name="Quit_Button" type="TextureButton" parent="CenterContainer/VBoxContainer" unique_id=967803580]
+[node name="Quit_Button" type="TextureButton" parent="Menu" unique_id=967803580]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 50)
-layout_mode = 2
-size_flags_horizontal = 4
-texture_normal = ExtResource("12_quit_normal")
-texture_pressed = ExtResource("13_quit_pressed")
-texture_hover = ExtResource("14_quit_hover")
-stretch_mode = 3
+layout_mode = 0
+offset_left = 228.0
+offset_top = 543.0
+offset_right = 375.0
+offset_bottom = 593.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("27_quit_normal")
+texture_pressed = ExtResource("28_quit_hover")
+texture_hover = ExtResource("28_quit_hover")
 
 [node name="StatusLabel" type="Label" parent="." unique_id=846822141]
 unique_name_in_owner = true
@@ -129,7 +118,7 @@ offset_right = -24.0
 offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.23, 0.13662, 0.0966, 1)
+theme_override_colors/font_color = Color(0.94902, 0.917647, 0.847059, 1)
 theme_override_fonts/font = SubResource("SystemFont_notice")
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
@@ -155,59 +144,76 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.0156863, 0.0117647, 0.00784314, 0.78)
 
-[node name="CenterContainer" type="CenterContainer" parent="ConfirmOverlay" unique_id=279868865]
+[node name="Window" type="TextureRect" parent="ConfirmOverlay" unique_id=279868865]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -318.0
+offset_top = -141.0
+offset_right = 318.0
+offset_bottom = 141.0
 grow_horizontal = 2
 grow_vertical = 2
+texture = ExtResource("30_ow_window")
 
-[node name="Panel" type="PanelContainer" parent="ConfirmOverlay/CenterContainer" unique_id=838181457]
-custom_minimum_size = Vector2(460, 0)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_confirm_panel")
+[node name="ConfirmTitle" type="TextureRect" parent="ConfirmOverlay/Window" unique_id=1319906347]
+layout_mode = 0
+offset_left = 142.0
+offset_top = 31.0
+offset_right = 493.0
+offset_bottom = 68.0
+mouse_filter = 2
+texture = ExtResource("31_ow_title")
 
-[node name="Content" type="VBoxContainer" parent="ConfirmOverlay/CenterContainer/Panel" unique_id=291987584]
-layout_mode = 2
-theme_override_constants/separation = 18
-
-[node name="ConfirmTitle" type="Label" parent="ConfirmOverlay/CenterContainer/Panel/Content" unique_id=1319906347]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.976471, 0.756863, 0.443137, 1)
-theme_override_fonts/font = ExtResource("2_pvidh")
-theme_override_font_sizes/font_size = 14
-text = "OVERWRITE SAVE?"
-horizontal_alignment = 1
-
-[node name="ConfirmLabel" type="Label" parent="ConfirmOverlay/CenterContainer/Panel/Content" unique_id=1818510246]
+[node name="ConfirmDescImage" type="TextureRect" parent="ConfirmOverlay/Window" unique_id=838181457]
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.917647, 0.847059, 1)
-theme_override_fonts/font = SubResource("SystemFont_notice")
-theme_override_font_sizes/font_size = 15
-text = "Starting a new game will overwrite your existing progress."
-horizontal_alignment = 1
+layout_mode = 0
+offset_left = 39.0
+offset_top = 111.0
+offset_right = 604.0
+offset_bottom = 165.0
+mouse_filter = 2
+texture = ExtResource("32_ow_desc")
+
+[node name="ConfirmLabel" type="Label" parent="ConfirmOverlay/Window" unique_id=1818510246]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 39.0
+offset_top = 100.0
+offset_right = 604.0
+offset_bottom = 190.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("37_bkant")
+theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 
-[node name="Buttons" type="HBoxContainer" parent="ConfirmOverlay/CenterContainer/Panel/Content" unique_id=1002198469]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="CancelConfirmButton" type="Button" parent="ConfirmOverlay/CenterContainer/Panel/Content/Buttons" unique_id=774458111]
+[node name="ConfirmOverwriteButton" type="TextureButton" parent="ConfirmOverlay/Window" unique_id=462974465]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 46)
-layout_mode = 2
+layout_mode = 0
+offset_left = 180.0
+offset_top = 200.0
+offset_right = 281.0
+offset_bottom = 242.0
 mouse_default_cursor_shape = 2
-text = "CANCEL"
+texture_normal = ExtResource("33_ow_yes")
+texture_pressed = ExtResource("34_ow_yes_hover")
+texture_hover = ExtResource("34_ow_yes_hover")
 
-[node name="ConfirmOverwriteButton" type="Button" parent="ConfirmOverlay/CenterContainer/Panel/Content/Buttons" unique_id=462974465]
+[node name="CancelConfirmButton" type="TextureButton" parent="ConfirmOverlay/Window" unique_id=774458111]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(170, 46)
-layout_mode = 2
+layout_mode = 0
+offset_left = 340.0
+offset_top = 200.0
+offset_right = 442.0
+offset_bottom = 242.0
 mouse_default_cursor_shape = 2
-text = "CONFIRM"
+texture_normal = ExtResource("35_ow_no")
+texture_pressed = ExtResource("36_ow_no_hover")
+texture_hover = ExtResource("36_ow_no_hover")
 
 [node name="IntroFade" type="ColorRect" parent="."]
 z_index = 100
@@ -221,8 +227,8 @@ grow_vertical = 2
 mouse_filter = 0
 color = Color(0, 0, 0, 1)
 
-[connection signal="pressed" from="CenterContainer/VBoxContainer/New_Game_Button" to="." method="_on_new_game_button_pressed"]
-[connection signal="pressed" from="CenterContainer/VBoxContainer/Continue_Button" to="." method="_on_continue_button_pressed"]
-[connection signal="pressed" from="CenterContainer/VBoxContainer/Quit_Button" to="." method="_on_quit_button_pressed"]
-[connection signal="pressed" from="ConfirmOverlay/CenterContainer/Panel/Content/Buttons/CancelConfirmButton" to="." method="_on_overwrite_cancelled"]
-[connection signal="pressed" from="ConfirmOverlay/CenterContainer/Panel/Content/Buttons/ConfirmOverwriteButton" to="." method="_on_overwrite_confirmed"]
+[connection signal="pressed" from="Menu/New_Game_Button" to="." method="_on_new_game_button_pressed"]
+[connection signal="pressed" from="Menu/Continue_Button" to="." method="_on_continue_button_pressed"]
+[connection signal="pressed" from="Menu/Quit_Button" to="." method="_on_quit_button_pressed"]
+[connection signal="pressed" from="ConfirmOverlay/Window/CancelConfirmButton" to="." method="_on_overwrite_cancelled"]
+[connection signal="pressed" from="ConfirmOverlay/Window/ConfirmOverwriteButton" to="." method="_on_overwrite_confirmed"]

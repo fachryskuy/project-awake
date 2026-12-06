@@ -20,16 +20,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="EyeHint" type="Label" parent="Root" unique_id=297618730]
+[node name="InstructionText" type="Label" parent="Root" unique_id=297618730]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.1
-anchor_top = 0.8
+anchor_top = 0.15
 anchor_right = 0.9
-anchor_bottom = 0.95
-text = "Klik lalu tarik kelopak mata ke atas untuk membuka mata"
+anchor_bottom = 0.3
+text = "Klik dan tarik kelopak mata untuk membuka mata"
 label_settings = SubResource("LabelSettings_dialogue")
 horizontal_alignment = 1
 vertical_alignment = 1

@@ -22,20 +22,21 @@ const LEVEL_DEFINITIONS := [
 @onready var _game_over_dim: ColorRect = $GameOverOverlay/Dim
 @onready var _game_over_center: CenterContainer = $GameOverOverlay/CenterContainer
 @onready var _game_over_title: Label = $GameOverOverlay/CenterContainer/VBox/Title
-@onready var _game_over_score: Label = %GameOverScoreLabel
-@onready var _score_label: Label = %ScoreLabel
+@onready var _game_over_time_label: Label = %GameOverTimeLabel
+@onready var _time_label: Label = %TimeLabel
 @onready var _dialogue_reader: DialogueReader = %DialogueBox
 @onready var _background: Sprite2D = $"Background(PlaceHolder)"
 @onready var _level_character: Sprite2D = $"Background(PlaceHolder)/LevelCharacter"
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
 @onready var _right_eye: EyeMechanic = $EyeSplit/RightEye
 @onready var _eat_button: Button = $EatButton
-@onready var _next_level_button: Button = $GameOverOverlay/CenterContainer/VBox/RetryButton
+@onready var _next_level_button: Button = $GameOverOverlay/RetryButton
 @onready var _game_music: AudioStreamPlayer = $InGameMusic
 
 var _background_origin: Vector2
 var _score := 0
 var _score_time_accumulator := 0.0
+var _displayed_elapsed_seconds := -1
 var _current_level := 1
 var _level_definition: LevelDefinition
 var _stomach_progress := 0.0
@@ -55,7 +56,7 @@ func _ready() -> void:
 	_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
 	_typing.dialogue_failed.connect(_on_player_dialogue_failed)
 	_dialogue_reader.dialogue_finished.connect(_on_dialogue_finished)
-	_update_score()
+	_update_time_display()
 
 	var start_context := SaveManager.consume_start_context()
 	var difficulty_id := GameManager.selected_difficulty
@@ -70,7 +71,9 @@ func _ready() -> void:
 	_difficulty.start()
 	_apply_difficulty()
 
-	var is_resume := str(start_context.get("mode", "")) == "resume"
+	var start_mode := str(start_context.get("mode", ""))
+	var is_resume := start_mode == "resume"
+	var is_new_game := start_mode == "new_run"
 	if is_resume:
 		_restore_run(saved_data)
 	if LEVEL_DEFINITIONS.is_empty():
@@ -85,7 +88,7 @@ func _ready() -> void:
 	_level_character.visible = _level_character.texture != null
 	SaveManager.begin_run_session()
 	# Tutorial hanya muncul saat Level 1 dimulai dari awal (bukan saat melanjutkan save).
-	if _current_level == TUTORIAL_LEVEL and not is_resume:
+	if _current_level == TUTORIAL_LEVEL and is_new_game:
 		_show_tutorial()
 	else:
 		_begin_level_flow()
@@ -103,6 +106,8 @@ func _show_tutorial() -> void:
 	tutorial.setup(
 		_left_eye,
 		_right_eye,
+		_breathing,
+		_eat_button,
 		_dialogue_reader,
 		_level_definition.get_character_portrait()
 	)
@@ -136,7 +141,9 @@ func _process(delta: float) -> void:
 	if elapsed_seconds > 0:
 		_score += elapsed_seconds * SURVIVAL_SCORE_PER_SECOND
 		_score_time_accumulator -= elapsed_seconds
-		_update_score()
+
+	if floori(_difficulty.get_survival_time()) != _displayed_elapsed_seconds:
+		_update_time_display()
 
 	var viewport_width := get_viewport_rect().size.x
 	var mouse_x := clampf(get_viewport().get_mouse_position().x, 0.0, viewport_width)
@@ -253,6 +260,7 @@ func _complete_level() -> void:
 	_game_over_background.hide()
 	_game_over_dim.show()
 	_game_over_center.anchor_top = 0.0
+	_game_over_center.anchor_bottom = 1.0
 	_breathing.visible = false
 	var has_next_level := _current_level < LEVEL_DEFINITIONS.size()
 	var next_level := _current_level + 1 if has_next_level else 0
@@ -279,7 +287,7 @@ func _complete_level() -> void:
 			_next_level_button.hide()
 	_game_over_title.add_theme_color_override("font_color", title_color)
 	_game_over.visible = true
-	_update_score()
+	_update_time_display()
 	GameManager.game_over()
 
 
@@ -310,7 +318,7 @@ func _on_player_dialogue_succeeded(_index: int) -> void:
 	_difficulty.record_dialogue_result(true)
 	SaveManager.record_dialogue_outcome(true)
 	_score += PLAYER_DIALOGUE_SCORE
-	_update_score()
+	_update_time_display()
 
 
 func _on_player_dialogue_failed(_index: int, _reason: String) -> void:
@@ -325,17 +333,25 @@ func _start_level_dialogue() -> void:
 	)
 
 
-func _update_score() -> void:
-	_score_label.text = "SCORE %d" % _score
-	_game_over_score.text = "Score: %d" % _score
+func _update_time_display() -> void:
+	var elapsed_seconds := floori(_difficulty.get_survival_time())
+	var minutes := floori(elapsed_seconds / 60.0)
+	var seconds := elapsed_seconds % 60
+	var formatted_time := "%02d:%02d" % [minutes, seconds]
+	_time_label.text = "TIME %s" % formatted_time
+	_game_over_time_label.text = "Time: %s" % formatted_time
+	_displayed_elapsed_seconds = elapsed_seconds
 
 
 func _on_health_depleted() -> void:
 	_breathing.visible = false
-	_update_score()
+	_difficulty.stop()
+	_update_time_display()
 	_game_over_background.show()
-	_game_over_dim.hide()
-	_game_over_center.anchor_top = 0.45
+	_game_over_dim.color = Color(0.0156863, 0.027451, 0.0470588, 1.0)
+	_game_over_dim.show()
+	_game_over_center.anchor_top = 0.0
+	_game_over_center.anchor_bottom = 0.62
 	_game_over.visible = true
 	SaveManager.end_run_session()
 	if _eating_screen == null:
@@ -352,7 +368,7 @@ func _on_retry_pressed() -> void:
 
 
 func _start_next_level() -> void:
-	var result := SaveManager.prepare_continue()
+	var result := SaveManager.prepare_next_level()
 	if not bool(result.get("ok", false)):
 		push_error("Main: could not load the next level: %s" % result.get("error", "unknown error"))
 		return
@@ -410,7 +426,7 @@ func _restore_run(data: Dictionary) -> void:
 		_left_eye.dryness = clampf(float(eyes[0]) * 100.0, 0.0, 100.0)
 	if eyes.size() > 1:
 		_right_eye.dryness = clampf(float(eyes[1]) * 100.0, 0.0, 100.0)
-	_update_score()
+	_update_time_display()
 
 
 func _return_to_menu() -> void:

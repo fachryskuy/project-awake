@@ -12,6 +12,7 @@ const NEW_GAME_CUTSCENE_SCENE := "res://Scene/new_game_cutscene.tscn"
 @onready var _confirm_label: Label = %ConfirmLabel
 @onready var _cancel_confirm_button: Button = %CancelConfirmButton
 @onready var _confirm_overwrite_button: Button = %ConfirmOverwriteButton
+@onready var _intro_fade: ColorRect = $IntroFade
 
 
 func _ready() -> void:
@@ -20,6 +21,14 @@ func _ready() -> void:
 	_style_confirm_button(_cancel_confirm_button)
 	_style_confirm_button(_confirm_overwrite_button)
 	refresh_save_state()
+	var tween := create_tween()
+	tween.tween_property(_intro_fade, "color:a", 0.0, 0.8)
+	tween.tween_callback(_finish_intro_fade)
+
+
+func _finish_intro_fade() -> void:
+	_intro_fade.hide()
+	_intro_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func refresh_save_state() -> void:

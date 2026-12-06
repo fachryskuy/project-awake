@@ -8,6 +8,7 @@ const DEFAULT_CHARACTERS_PER_SECOND := 2.0
 @onready var _speaker_label: Label = $Name
 @onready var _text_label: Label = $DialogueText
 @onready var _character_portrait: TextureRect = $CharacterPortrait
+@onready var _continue_arrow: Label = $ContinueArrow
 @onready var _player_typing: TypingSystem = $"../TypingSystem"
 
 var _lines: Array[Dictionary] = []
@@ -24,12 +25,17 @@ var _is_closing := false
 var _player_input_pending := false
 var _player_input_succeeded := false
 var _tween: Tween
+var _continue_arrow_tween: Tween
+var _continue_arrow_top: float
+var _continue_arrow_bottom: float
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_update_pivot)
 	_player_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
 	_player_typing.idle_entered.connect(_on_player_dialogue_idle)
+	_continue_arrow_top = _continue_arrow.offset_top
+	_continue_arrow_bottom = _continue_arrow.offset_bottom
 	_update_pivot()
 
 
@@ -44,6 +50,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if _is_closing:
+		get_viewport().set_input_as_handled()
+		return
+	if _is_typing:
 		get_viewport().set_input_as_handled()
 		return
 
@@ -83,6 +92,7 @@ func cancel_dialogue() -> void:
 		_tween.kill()
 	if _player_input_pending:
 		_player_typing.cancel_dialogue()
+	_hide_continue_arrow()
 	hide()
 	_is_active = false
 	_is_closing = false
@@ -124,6 +134,7 @@ func _show_current_line() -> void:
 
 
 func _start_player_input(line: Dictionary) -> void:
+	_hide_continue_arrow()
 	var text := ""
 	for segment in line["segments"]:
 		if segment is Dictionary:
@@ -187,6 +198,10 @@ func _show_segments(
 	_character_time = 0.0
 	_pause_remaining = -1.0
 	_is_typing = not _segments.is_empty()
+	if _is_typing:
+		_hide_continue_arrow()
+	else:
+		_show_continue_arrow()
 
 	_show_box()
 
@@ -251,14 +266,14 @@ func _process_typing(delta: float) -> void:
 			return
 
 	_is_typing = false
+	_show_continue_arrow()
 
 
 func _advance() -> void:
 	if _is_typing:
-		_is_typing = false
-		_text_label.visible_characters = -1
 		return
 
+	_hide_continue_arrow()
 	_line_index += 1
 	if _line_index < _lines.size():
 		_show_current_line()
@@ -270,11 +285,54 @@ func _advance() -> void:
 func _close_dialogue() -> void:
 	if _tween != null and _tween.is_running():
 		_tween.kill()
+	_hide_continue_arrow()
 	_is_closing = true
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(self, "modulate:a", 0.0, 0.16)
 	_tween.tween_property(self, "scale", Vector2.ONE * 0.97, 0.16)
 	_tween.finished.connect(_on_close_finished)
+
+
+func _show_continue_arrow() -> void:
+	if _continue_arrow_tween != null and _continue_arrow_tween.is_running():
+		_continue_arrow_tween.kill()
+	_continue_arrow.offset_top = _continue_arrow_top
+	_continue_arrow.offset_bottom = _continue_arrow_bottom
+	_continue_arrow.show()
+
+	_continue_arrow_tween = create_tween().set_loops()
+	_continue_arrow_tween.tween_property(
+		_continue_arrow,
+		"offset_top",
+		_continue_arrow_top - 6.0,
+		0.4
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_continue_arrow_tween.parallel().tween_property(
+		_continue_arrow,
+		"offset_bottom",
+		_continue_arrow_bottom - 6.0,
+		0.4
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_continue_arrow_tween.tween_property(
+		_continue_arrow,
+		"offset_top",
+		_continue_arrow_top,
+		0.4
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_continue_arrow_tween.parallel().tween_property(
+		_continue_arrow,
+		"offset_bottom",
+		_continue_arrow_bottom,
+		0.4
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _hide_continue_arrow() -> void:
+	if _continue_arrow_tween != null and _continue_arrow_tween.is_running():
+		_continue_arrow_tween.kill()
+	_continue_arrow.offset_top = _continue_arrow_top
+	_continue_arrow.offset_bottom = _continue_arrow_bottom
+	_continue_arrow.hide()
 
 
 func _on_close_finished() -> void:

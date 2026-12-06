@@ -208,29 +208,19 @@ func prepare_continue() -> Dictionary:
 		return _fail(error)
 
 	var data: Dictionary = result.get("data", {})
-	var run: Dictionary = data.get("run", {})
-	var gameplay: Dictionary = run.get("gameplay_state", {})
-	var has_level_checkpoint := gameplay.has("current_level")
-	var mode := (
-		"resume"
-		if _is_run_active(run) and has_level_checkpoint
-		else "new_run"
-	)
-	if mode == "new_run":
-		_reset_run_for_new_run(data)
+	_reset_run_for_new_run(data)
 	data["last_saved_at"] = _now()
 	# Rewriting on continue also heals a main file that was recovered from backup.
 	if not _write_campaign(data):
 		return _fail(last_error)
-	if mode == "new_run":
-		_profile["total_runs"] = _as_int(_profile.get("total_runs", 0), 0) + 1
-		_write_profile()
+	_profile["total_runs"] = _as_int(_profile.get("total_runs", 0), 0) + 1
+	_write_profile()
 
 	var campaign: Dictionary = data.get("campaign", {})
 	var difficulty := str(campaign.get("base_difficulty", DifficultyDirector.DEFAULT_BASE_DIFFICULTY))
 	_active_campaign_data = data.duplicate(true)
 	_start_context = {
-		"mode": mode,
+		"mode": "restart_level",
 		"data": _active_campaign_data.duplicate(true),
 	}
 	if _game_manager != null:
@@ -240,7 +230,30 @@ func prepare_continue() -> Dictionary:
 		"ok": true,
 		"error": "",
 		"warning": str(result.get("error", "")),
-		"mode": mode,
+		"mode": "restart_level",
+		"data": _active_campaign_data.duplicate(true),
+	}
+
+
+func prepare_next_level() -> Dictionary:
+	if _run_session_active:
+		return _fail("A run is already active.")
+	if _active_campaign_data.is_empty():
+		return _fail("No completed level is ready to continue.")
+
+	var campaign: Dictionary = _active_campaign_data.get("campaign", {})
+	var difficulty := str(campaign.get("base_difficulty", DifficultyDirector.DEFAULT_BASE_DIFFICULTY))
+	_start_context = {
+		"mode": "next_level",
+		"data": _active_campaign_data.duplicate(true),
+	}
+	if _game_manager != null:
+		_game_manager.set_selected_difficulty(difficulty)
+	last_error = ""
+	return {
+		"ok": true,
+		"error": "",
+		"mode": "next_level",
 		"data": _active_campaign_data.duplicate(true),
 	}
 

@@ -7,15 +7,23 @@
 [ext_resource type="PackedScene" path="res://typing_system/TypingSystem.tscn" id="4_typing"]
 [ext_resource type="PackedScene" path="res://Scene/dialogue_box.tscn" id="6_dialogue_box"]
 [ext_resource type="Script" uid="uid://be6jpfps8a0fs" path="res://Script/DifficultyDirector.gd" id="11_difficulty"]
+[ext_resource type="FontFile" uid="uid://dumt7xldygb3g" path="res://assets/fonts/BKANT.TTF" id="11_mxd2g"]
 [ext_resource type="AudioStream" uid="uid://djrrmfudt8wsk" path="res://assets/audio/music/Ingame Music.mp3" id="12_ingame_music"]
 [ext_resource type="Texture2D" uid="uid://dxvowqy25yean" path="res://assets/backgrounds/dead.png" id="13_dead_background"]
 [ext_resource type="Texture2D" uid="uid://b6fkvjtt5mqii" path="res://assets/breath_ui/breath_eat.png" id="14_eat_icon"]
-[ext_resource type="Shader" path="res://Script/main_edge_shadow.gdshader" id="15_edge_shadow"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon_button"]
+[ext_resource type="Shader" uid="uid://cattivr5mg7ai" path="res://Script/main_edge_shadow.gdshader" id="15_edge_shadow"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_main_edge_shadow"]
 shader = ExtResource("15_edge_shadow")
+shader_parameter/shadow_strength = 1.0
+shader_parameter/fade_distance = 0.36
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon_button"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_80pro"]
+font = ExtResource("11_mxd2g")
+font_size = 40
+font_color = Color(1, 0.21176471, 0.21176471, 1)
 
 [node name="MAIN" type="Control" unique_id=1543667033]
 layout_mode = 3
@@ -59,6 +67,7 @@ z_index = 1
 
 [node name="EdgeShadow" type="ColorRect" parent="." unique_id=1971801045]
 z_index = -1
+material = SubResource("ShaderMaterial_main_edge_shadow")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -66,7 +75,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-material = SubResource("ShaderMaterial_main_edge_shadow")
 
 [node name="TypingSystem" parent="." unique_id=462528136 instance=ExtResource("4_typing")]
 z_index = -1
@@ -97,7 +105,7 @@ script = ExtResource("2_eye")
 [node name="BreathingHUD" parent="." unique_id=2135037612 instance=ExtResource("3_hud")]
 layout_mode = 1
 
-[node name="ScoreLabel" type="Label" parent="." unique_id=1043742451]
+[node name="TimeLabel" type="Label" parent="." unique_id=1043742451]
 unique_name_in_owner = true
 layout_mode = 0
 anchor_left = 1.0
@@ -109,7 +117,7 @@ offset_bottom = 40.0
 grow_horizontal = 0
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
 theme_override_font_sizes/font_size = 12
-text = "SCORE 0"
+text = "TIME 00:00"
 horizontal_alignment = 2
 vertical_alignment = 1
 
@@ -137,26 +145,13 @@ script = ExtResource("11_difficulty")
 unique_name_in_owner = true
 process_mode = 3
 visible = false
+z_index = 10
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-
-[node name="GameOverBackground" type="TextureRect" parent="GameOverOverlay" unique_id=1910682117]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-texture = ExtResource("13_dead_background")
-expand_mode = 1
-stretch_mode = 6
 
 [node name="Dim" type="ColorRect" parent="GameOverOverlay" unique_id=422064411]
 layout_mode = 1
@@ -168,11 +163,28 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.0156863, 0.027451, 0.0470588, 0.85)
 
+[node name="GameOverBackground" type="TextureRect" parent="GameOverOverlay" unique_id=1910682117]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("13_dead_background")
+expand_mode = 1
+stretch_mode = 6
+
 [node name="CenterContainer" type="CenterContainer" parent="GameOverOverlay" unique_id=56987363]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = -22.0
+offset_right = 2.0
+offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -186,27 +198,50 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.976471, 0.443137, 0.443137, 1)
 theme_override_font_sizes/font_size = 40
 text = "GAME OVER"
+label_settings = SubResource("LabelSettings_80pro")
 horizontal_alignment = 1
 
-[node name="GameOverScoreLabel" type="Label" parent="GameOverOverlay/CenterContainer/VBox" unique_id=886705756]
+[node name="GameOverTimeLabel" type="Label" parent="GameOverOverlay/CenterContainer/VBox" unique_id=886705756]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.898039, 0.960784, 0.976471, 1)
 theme_override_font_sizes/font_size = 18
-text = "Score: 0"
+text = "Time: 00:00"
 horizontal_alignment = 1
 
-[node name="RetryButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=721161654]
+[node name="RetryButton" type="Button" parent="GameOverOverlay" unique_id=721161654]
 custom_minimum_size = Vector2(220, 48)
-layout_mode = 2
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.76
+anchor_right = 0.5
+anchor_bottom = 0.76
+offset_left = -222.0
+offset_top = -140.47998
+offset_right = -2.0
+offset_bottom = -92.47998
+grow_horizontal = 2
+theme_override_fonts/font = ExtResource("11_mxd2g")
 text = "Retry"
 
-[node name="MenuButton" type="Button" parent="GameOverOverlay/CenterContainer/VBox" unique_id=458991468]
+[node name="MenuButton" type="Button" parent="GameOverOverlay" unique_id=458991468]
 custom_minimum_size = Vector2(220, 48)
-layout_mode = 2
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.76
+anchor_right = 0.5
+anchor_bottom = 0.76
+offset_left = 13.0
+offset_top = -138.47998
+offset_right = 233.0
+offset_bottom = -90.47998
+grow_horizontal = 2
+theme_override_fonts/font = ExtResource("11_mxd2g")
 text = "Menu"
 
 [node name="DialogueBox" parent="." unique_id=566320234 instance=ExtResource("6_dialogue_box")]
 
-[connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/RetryButton" to="." method="_on_retry_pressed"]
-[connection signal="pressed" from="GameOverOverlay/CenterContainer/VBox/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="GameOverOverlay/RetryButton" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="GameOverOverlay/MenuButton" to="." method="_on_menu_pressed"]

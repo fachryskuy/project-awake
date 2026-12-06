@@ -82,3 +82,18 @@ offset_top = -0.048034668
 offset_right = -1.7920227
 offset_bottom = -3.0560303
 label_settings = SubResource("LabelSettings_speaker")
+
+[node name="ContinueArrow" type="Label" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.87
+anchor_top = 0.9
+anchor_right = 0.91
+anchor_bottom = 0.96
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "▼"
+horizontal_alignment = 1
+vertical_alignment = 1

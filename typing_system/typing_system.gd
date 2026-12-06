@@ -15,11 +15,8 @@ const LETTERS := "abcdefghijklmnopqrstuvwxyz"
 @export var max_mistakes: int = 3
 
 @export_group("UI")
-@export var ui_position: Vector2 = Vector2(256, 96):
-	set(value):
-		ui_position = value
-		if is_node_ready():
-			_dialogue_panel.position = value
+## Tidak dipakai lagi: kotak ketik sekarang selalu di posisi yang sama dengan kotak dialog karakter.
+@export var ui_position: Vector2 = Vector2(256, 96)
 @export var fade_seconds: float = 0.15
 @export var result_display_seconds: float = 1.4
 
@@ -32,7 +29,7 @@ var _result_left: float = 0.0
 var _fade_tween: Tween
 var _flash_tween: Tween
 
-@onready var _dialogue_panel: PanelContainer = %PlayerDialoguePanel
+@onready var _dialogue_panel: Control = %PlayerDialoguePanel
 @onready var _title_label: Label = %Title
 @onready var _sentence_label: RichTextLabel = %SentenceLabel
 @onready var _mistake_label: Label = %MistakeLabel
@@ -41,7 +38,6 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
-	_dialogue_panel.position = ui_position
 	_dialogue_panel.visible = false
 	_dialogue_panel.modulate.a = 0.0
 	_screen_flash.modulate.a = 0.0
@@ -80,7 +76,6 @@ func _begin_dialogue(index: int, text: String) -> bool:
 		HORIZONTAL_ALIGNMENT_LEFT if randf() < 0.5 else HORIZONTAL_ALIGNMENT_RIGHT
 	)
 
-	_dialogue_panel.position = _random_panel_position()
 	_dialogue_panel.visible = true
 	_dialogue_panel.modulate.a = 0.0
 	_result_label.text = ""
@@ -230,14 +225,6 @@ func _build_sentence_bbcode() -> String:
 
 func _display_chars(value: String) -> String:
 	return value.replace(" ", "␣")
-
-
-func _random_panel_position() -> Vector2:
-	var max_position := get_viewport_rect().size - _dialogue_panel.size
-	return Vector2(
-		randf_range(0.0, maxf(max_position.x, 0.0)),
-		randf_range(0.0, maxf(max_position.y, 0.0))
-	)
 
 
 func _build_mistake_text() -> String:

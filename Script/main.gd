@@ -7,6 +7,8 @@ const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
 const MENU_SCENE := "res://Scene/main_menu.tscn"
 const EATING_SCREEN_SCENE := preload("res://Scene/eating_screen.tscn")
+const TUTORIAL_SCENE := preload("res://Scene/tutorial_overlay.tscn")
+const TUTORIAL_LEVEL := 1
 const LEVEL_DEFINITIONS := [
 	preload("res://Script/dialogue_episode_01.gd"),
 	preload("res://Script/dialogue_episode_02.gd"),
@@ -37,6 +39,7 @@ var _stomach_progress := 0.0
 var _dialogue_finished := false
 var _level_completed := false
 var _eating_screen: EatingScreen
+var _tutorial_running := false
 
 
 func _ready() -> void:
@@ -64,7 +67,8 @@ func _ready() -> void:
 	_difficulty.start()
 	_apply_difficulty()
 
-	if str(start_context.get("mode", "")) == "resume":
+	var is_resume := str(start_context.get("mode", "")) == "resume"
+	if is_resume:
 		_restore_run(saved_data)
 	if LEVEL_DEFINITIONS.is_empty():
 		push_error("Main: no level definitions are registered.")
@@ -77,10 +81,41 @@ func _ready() -> void:
 	_level_character.texture = _level_definition.get_character_art()
 	_level_character.visible = _level_character.texture != null
 	SaveManager.begin_run_session()
+	# Tutorial hanya muncul saat Level 1 dimulai dari awal (bukan saat melanjutkan save).
+	if _current_level == TUTORIAL_LEVEL and not is_resume:
+		_show_tutorial()
+	else:
+		_begin_level_flow()
+
+
+func _begin_level_flow() -> void:
 	if _dialogue_finished:
 		_try_complete_level()
 	else:
 		_start_level_dialogue()
+
+
+func _show_tutorial() -> void:
+	var tutorial := TUTORIAL_SCENE.instantiate() as TutorialOverlay
+	tutorial.setup(
+		_left_eye,
+		_right_eye,
+		_dialogue_reader,
+		_level_definition.get_character_portrait()
+	)
+	_tutorial_running = true
+	tutorial.finished.connect(_on_tutorial_finished)
+	# Musik tetap berbunyi walaupun game di-pause selama tutorial.
+	_game_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(tutorial)
+	get_tree().paused = true
+
+
+func _on_tutorial_finished() -> void:
+	_tutorial_running = false
+	get_tree().paused = false
+	_game_music.process_mode = Node.PROCESS_MODE_INHERIT
+	_begin_level_flow()
 
 
 func _start_game_music() -> void:
@@ -187,6 +222,9 @@ func _on_stomach_progress_changed(value: float) -> void:
 
 
 func _on_dialogue_finished() -> void:
+	# Dialog pembuka tutorial tidak dihitung sebagai dialog level.
+	if _tutorial_running:
+		return
 	_dialogue_finished = true
 	_try_complete_level()
 

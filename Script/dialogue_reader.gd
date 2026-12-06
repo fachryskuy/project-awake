@@ -75,6 +75,23 @@ func is_active() -> bool:
 	return _is_active
 
 
+## Menutup dialog seketika tanpa mengirim sinyal dialogue_finished (dipakai saat tutorial dilewati).
+func cancel_dialogue() -> void:
+	if not _is_active:
+		return
+	if _tween != null and _tween.is_running():
+		_tween.kill()
+	if _player_input_pending:
+		_player_typing.cancel_dialogue()
+	hide()
+	_is_active = false
+	_is_closing = false
+	_is_typing = false
+	_player_input_pending = false
+	_lines.clear()
+	_segments.clear()
+
+
 func _validate_lines(lines: Array[Dictionary]) -> bool:
 	for line in lines:
 		if not line.has("speaker") or not (line.get("segments") is Array):

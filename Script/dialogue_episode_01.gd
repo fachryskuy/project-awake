@@ -25,6 +25,10 @@ const LINES: Array[Dictionary] = [
 		"speaker": "Dokter",
 		"segments": [{"text": "Nah begitu, terus bertahan ya.", "speed": 8.0}],
 	},
+	{
+		"speaker": "Dokter",
+		"segments": [{"text": "Jangan lupa makan juga ya!", "speed": 8.0}],
+	},
 ]
 
 

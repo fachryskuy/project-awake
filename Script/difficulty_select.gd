@@ -74,6 +74,7 @@ func _build_cards() -> void:
 func _on_card_toggled(pressed: bool, card: CARD_SCRIPT) -> void:
 	if _starting or not pressed:
 		return
+	SfxManager.play_click()
 	_selected_difficulty = card.difficulty_id
 	_update_selection_ui()
 
@@ -93,6 +94,7 @@ func _update_selection_ui() -> void:
 func _on_start_button_pressed() -> void:
 	if _starting or not DifficultyDirector.is_valid_base_difficulty(_selected_difficulty):
 		return
+	SfxManager.play_click()
 	var creation := SaveManager.create_new_game(_selected_difficulty)
 	if not bool(creation.get("ok", false)):
 		_status_label.text = str(creation.get("error", "Could not create the save."))
@@ -124,6 +126,7 @@ func _open_gameplay() -> void:
 func _on_back_button_pressed() -> void:
 	if _starting:
 		return
+	SfxManager.play_click()
 	get_tree().change_scene_to_file(MENU_SCENE)
 
 

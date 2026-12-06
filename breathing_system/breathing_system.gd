@@ -214,11 +214,13 @@ func _process(delta: float) -> void:
 func _on_refill_button_down() -> void:
 	_refill_button_held = true
 	_refill_button.text = "REFILLING OXYGEN..."
+	SfxManager.play_inhale()
 
 
 func _on_refill_button_up() -> void:
 	_refill_button_held = false
 	_refill_button.text = "HOLD TO REFILL OXYGEN"
+	SfxManager.play_exhale()
 
 
 func _drain_oxygen(delta: float) -> void:

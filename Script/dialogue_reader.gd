@@ -273,6 +273,7 @@ func _advance() -> void:
 	if _is_typing:
 		return
 
+	SfxManager.play_click(-8.0)
 	_hide_continue_arrow()
 	_line_index += 1
 	if _line_index < _lines.size():

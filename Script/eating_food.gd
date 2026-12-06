@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func chew() -> void:
+	SfxManager.play_crunch()
 	hp -= 1
 	for _i in range(crumbs_per_chew):
 		var crumb := crumb_scene.instantiate() as Node2D

@@ -47,6 +47,7 @@ func _input(event: InputEvent) -> void:
 
 func _on_return_button_pressed() -> void:
 	if _return_allowed:
+		SfxManager.play_click()
 		_close_screen()
 
 

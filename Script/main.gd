@@ -250,6 +250,7 @@ func _open_eating_screen() -> void:
 	if _game_over.visible or _eating_screen != null or _stomach_progress >= 100.0:
 		return
 
+	SfxManager.play_click()
 	var screen := EATING_SCREEN_SCENE.instantiate() as EatingScreen
 	screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	screen.return_to_game.connect(_on_eating_screen_returned)
@@ -330,6 +331,7 @@ func _complete_level() -> void:
 	if _level_completed or _game_over.visible:
 		return
 	_level_completed = true
+	SfxManager.stop_gameplay_sfx()
 	_breathing.visible = false
 	_difficulty.stop()
 	_update_time_display()
@@ -430,6 +432,7 @@ func _update_time_display() -> void:
 
 
 func _on_health_depleted() -> void:
+	SfxManager.stop_gameplay_sfx()
 	_breathing.visible = false
 	_difficulty.stop()
 	_update_time_display()
@@ -445,6 +448,7 @@ func _on_health_depleted() -> void:
 
 
 func _on_retry_pressed() -> void:
+	SfxManager.play_click()
 	if _level_completed:
 		_start_next_level()
 		return
@@ -463,6 +467,7 @@ func _start_next_level() -> void:
 
 
 func _on_menu_pressed() -> void:
+	SfxManager.play_click()
 	get_tree().paused = false
 	_return_to_menu()
 
@@ -516,6 +521,7 @@ func _restore_run(data: Dictionary) -> void:
 
 
 func _return_to_menu() -> void:
+	SfxManager.stop_gameplay_sfx()
 	if SaveManager.is_run_session_active():
 		SaveManager.end_run_session()
 	get_tree().paused = false

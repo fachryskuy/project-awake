@@ -10,6 +10,7 @@ signal target_missed
 @export var max_health: float = 100.0
 @export var starting_health: float = 100.0
 @export var miss_damage: float = 6.0
+const HEARTBEAT_THRESHOLD_RATIO := 0.6
 
 @export_group("Targets")
 @export var first_target_delay_seconds: float = 1.0
@@ -38,6 +39,7 @@ func _ready() -> void:
 
 	_spawn_time_left = maxf(first_target_delay_seconds, 0.0)
 	_update_health_ui(false)
+	_sync_heartbeat_sfx()
 	health_changed.emit(health)
 
 
@@ -63,7 +65,10 @@ func apply_damage(amount: float) -> void:
 		running = false
 		_target_active = false
 		_update_target_visibility()
+		SfxManager.stop_gameplay_sfx()
 		health_depleted.emit()
+		return
+	_sync_heartbeat_sfx()
 
 
 func get_save_state() -> Dictionary:
@@ -82,6 +87,7 @@ func restore_save_state(state: Dictionary) -> void:
 	_target_active = false
 	_update_health_ui(false)
 	_update_target_visibility()
+	_sync_heartbeat_sfx()
 	health_changed.emit(health)
 	if _health_depleted:
 		health_depleted.emit()
@@ -131,6 +137,7 @@ func _on_target_hit() -> void:
 	_target_active = false
 	_spawn_time_left = maxf(target_interval_seconds, 0.0)
 	_update_target_visibility()
+	SfxManager.play_breath_cycle()
 	target_hit.emit()
 
 
@@ -140,6 +147,24 @@ func _miss_target() -> void:
 	_update_target_visibility()
 	target_missed.emit()
 	apply_damage(miss_damage)
+	if not _health_depleted:
+		SfxManager.play_heartbeat_once()
+
+
+func _sync_heartbeat_sfx() -> void:
+	if not running or _health_depleted or health <= 0.0:
+		SfxManager.stop_heartbeat()
+		return
+	var ratio := clampf(health / maxf(max_health, 1.0), 0.0, 1.0)
+	if ratio <= HEARTBEAT_THRESHOLD_RATIO:
+		var intensity := clampf(1.0 - (ratio / HEARTBEAT_THRESHOLD_RATIO), 0.05, 1.0)
+		SfxManager.set_heartbeat_intensity(intensity)
+	else:
+		SfxManager.stop_heartbeat()
+
+
+func _exit_tree() -> void:
+	SfxManager.stop_gameplay_sfx()
 
 
 func _update_target_visibility() -> void:

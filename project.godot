@@ -23,6 +23,7 @@ config/icon="res://assets/icons/icon.svg"
 
 GameManager="*res://Script/GameManager.gd"
 SaveManager="*res://Script/SaveManager.gd"
+SfxManager="*res://Script/SfxManager.gd"
 
 [display]
 

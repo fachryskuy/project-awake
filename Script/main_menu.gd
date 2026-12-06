@@ -54,6 +54,7 @@ func refresh_save_state() -> void:
 
 
 func _on_new_game_button_pressed() -> void:
+	SfxManager.play_click()
 	var summary := SaveManager.get_campaign_summary()
 	if bool(summary.get("has_existing_save", false)):
 		_show_overwrite_confirmation(summary)
@@ -62,6 +63,7 @@ func _on_new_game_button_pressed() -> void:
 
 
 func _on_continue_button_pressed() -> void:
+	SfxManager.play_click()
 	if not SaveManager.can_continue():
 		refresh_save_state()
 		return
@@ -96,11 +98,13 @@ func _show_overwrite_confirmation(summary: Dictionary) -> void:
 
 
 func _on_overwrite_confirmed() -> void:
+	SfxManager.play_click()
 	_confirm_overlay.visible = false
 	_start_new_game()
 
 
 func _on_overwrite_cancelled() -> void:
+	SfxManager.play_click()
 	_confirm_overlay.visible = false
 	_new_game_button.grab_focus()
 
@@ -124,6 +128,7 @@ func _start_new_game() -> void:
 
 
 func _on_quit_button_pressed() -> void:
+	SfxManager.play_click()
 	get_tree().quit()
 
 

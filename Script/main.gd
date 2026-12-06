@@ -1,7 +1,7 @@
 extends Control
 
 const BACKGROUND_PARALLAX_DISTANCE := 32.0
-const DRY_EYE_DAMAGE_PER_SECOND := 10.0
+const DRY_EYE_DAMAGE_PER_SECOND := 2.0
 const DRYNESS_DAMAGE_THRESHOLD := 0.2
 const SURVIVAL_SCORE_PER_SECOND := 1
 const PLAYER_DIALOGUE_SCORE := 25
@@ -30,6 +30,9 @@ const LEVEL_DEFINITIONS := [
 @onready var _dialogue_reader: DialogueReader = %DialogueBox
 @onready var _background: Sprite2D = $"Background(PlaceHolder)"
 @onready var _level_character: Sprite2D = $"Background(PlaceHolder)/LevelCharacter"
+@onready var _additional_level_character: Sprite2D = (
+	$"Background(PlaceHolder)/AdditionalLevelCharacter"
+)
 @onready var _left_eye: EyeMechanic = $EyeSplit/LeftEye
 @onready var _right_eye: EyeMechanic = $EyeSplit/RightEye
 @onready var _eat_button: Button = $EatButton
@@ -78,6 +81,7 @@ func _ready() -> void:
 	var start_mode := str(start_context.get("mode", ""))
 	var is_resume := start_mode == "resume"
 	var is_new_game := start_mode == "new_run"
+	var starts_with_tutorial := _current_level == TUTORIAL_LEVEL and is_new_game
 	if is_resume:
 		_restore_run(saved_data)
 	if LEVEL_DEFINITIONS.is_empty():
@@ -90,9 +94,13 @@ func _ready() -> void:
 		return
 	_level_character.texture = _level_definition.get_character_art()
 	_level_character.visible = _level_character.texture != null
+	_additional_level_character.texture = _level_definition.get_additional_character_art()
+	_additional_level_character.visible = (
+		_additional_level_character.texture != null and not starts_with_tutorial
+	)
 	SaveManager.begin_run_session()
 	# Tutorial hanya muncul saat Level 1 dimulai dari awal (bukan saat melanjutkan save).
-	if _current_level == TUTORIAL_LEVEL and is_new_game:
+	if starts_with_tutorial:
 		_show_tutorial()
 	else:
 		_begin_level_flow()
@@ -130,6 +138,7 @@ func _on_tutorial_finished() -> void:
 	_tutorial_running = false
 	_tutorial_overlay = null
 	await _show_day_card(_current_level)
+	_additional_level_character.visible = _additional_level_character.texture != null
 	get_tree().paused = false
 	_game_music.process_mode = Node.PROCESS_MODE_INHERIT
 	_begin_level_flow()

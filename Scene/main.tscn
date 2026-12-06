@@ -65,6 +65,9 @@ texture = ExtResource("2_2wwxx")
 [node name="LevelCharacter" type="Sprite2D" parent="Background(PlaceHolder)" unique_id=448236474]
 z_index = 1
 
+[node name="AdditionalLevelCharacter" type="Sprite2D" parent="Background(PlaceHolder)"]
+z_index = 1
+
 [node name="EdgeShadow" type="ColorRect" parent="." unique_id=1971801045]
 z_index = -1
 material = SubResource("ShaderMaterial_main_edge_shadow")

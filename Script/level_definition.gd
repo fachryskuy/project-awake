@@ -10,6 +10,10 @@ func get_character_art() -> Texture2D:
 	return null
 
 
+func get_additional_character_art() -> Texture2D:
+	return null
+
+
 func get_character_portrait() -> Texture2D:
 	return null
 

@@ -9,12 +9,12 @@ signal target_missed
 @export_group("Health")
 @export var max_health: float = 100.0
 @export var starting_health: float = 100.0
-@export var miss_damage: float = 12.0
+@export var miss_damage: float = 6.0
 
 @export_group("Targets")
 @export var first_target_delay_seconds: float = 1.0
-@export var target_interval_seconds: float = 4.8
-@export var target_lifetime_seconds: float = 2.4
+@export var target_interval_seconds: float = 7.0
+@export var target_lifetime_seconds: float = 4.2
 @export var target_size: Vector2 = Vector2(96.0, 96.0)
 
 var health: float = 0.0

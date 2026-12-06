@@ -1,6 +1,7 @@
 extends LevelDefinition
 
 const CHARACTER_ART: Texture2D = preload("res://assets/character/Pacar MC.png")
+const DOCTOR_ART: Texture2D = preload("res://assets/character/Dokter.png")
 const CHARACTER_PORTRAIT: Texture2D = preload("res://assets/character/Doctor_TextBox.png")
 const ANNA_PORTRAIT: Texture2D = preload("res://assets/character/Anna_TextBox.png")
 
@@ -222,6 +223,10 @@ func get_level_name() -> String:
 
 func get_character_art() -> Texture2D:
 	return CHARACTER_ART
+
+
+func get_additional_character_art() -> Texture2D:
+	return DOCTOR_ART
 
 
 func get_character_portrait() -> Texture2D:

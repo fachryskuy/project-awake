@@ -1,0 +1,149 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Script/pause_menu.gd" id="1_pause_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/pause_window.png" id="2_window"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/paused_title.png" id="3_title"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/resume_normal.png" id="4_resume_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/resume_hover.png" id="5_resume_hover"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/load_checkpoint_normal.png" id="6_load_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/load_checkpoint_hover.png" id="7_load_hover"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/load_checkpoint_disabled.png" id="8_load_disabled"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/main_menu_normal.png" id="9_menu_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/main_menu_hover.png" id="10_menu_hover"]
+[ext_resource type="FontFile" path="res://assets/fonts/LibreBaskerville-Italic.ttf" id="11_baskerville_italic"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 90
+visible = false
+script = ExtResource("1_pause_script")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.0156863, 0.0117647, 0.00784314, 0.78)
+
+[node name="CenterContainer" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Window" type="TextureRect" parent="Root/CenterContainer"]
+custom_minimum_size = Vector2(640, 360)
+layout_mode = 2
+texture = ExtResource("2_window")
+
+[node name="ContentMargin" type="MarginContainer" parent="Root/CenterContainer/Window"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_right = 44
+theme_override_constants/margin_bottom = 32
+
+[node name="VBox" type="VBoxContainer" parent="Root/CenterContainer/Window/ContentMargin"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="TitleImage" type="TextureRect" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(240, 56)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("3_title")
+stretch_mode = 4
+
+[node name="HeaderSpacer" type="Control" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+
+[node name="HeaderRule" type="ColorRect" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.45, 0.43, 0.4, 0.7)
+
+[node name="PrimarySpacer" type="Control" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+
+[node name="ResumeButton" type="TextureButton" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 58)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_resume_normal")
+texture_pressed = ExtResource("5_resume_hover")
+texture_hover = ExtResource("5_resume_hover")
+texture_focused = ExtResource("5_resume_hover")
+
+[node name="SecondaryTopSpacer" type="Control" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="SecondaryRule" type="ColorRect" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.35, 0.34, 0.32, 0.6)
+
+[node name="SecondaryBottomSpacer" type="Control" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+
+[node name="LoadCheckpointButton" type="TextureButton" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 52)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("6_load_normal")
+texture_pressed = ExtResource("7_load_hover")
+texture_hover = ExtResource("7_load_hover")
+texture_disabled = ExtResource("8_load_disabled")
+texture_focused = ExtResource("7_load_hover")
+
+[node name="MidSpacer" type="Control" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="MainMenuButton" type="TextureButton" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 52)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("9_menu_normal")
+texture_pressed = ExtResource("10_menu_hover")
+texture_hover = ExtResource("10_menu_hover")
+texture_focused = ExtResource("10_menu_hover")
+
+[node name="StatusLabel" type="Label" parent="Root/CenterContainer/Window/ContentMargin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94902, 0.545098, 0.509804, 1)
+theme_override_fonts/font = ExtResource("11_baskerville_italic")
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3

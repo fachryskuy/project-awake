@@ -115,8 +115,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var in_gameplay := current_scene != null and current_scene.is_in_group("gameplay")
 	if current_state != State.PAUSED and not in_gameplay:
 		return
+	if current_scene != null and current_scene.has_method("can_toggle_pause"):
+		if not current_scene.can_toggle_pause():
+			return
 
-	# P is left typeable while a request is active; pause from the future pause menu instead.
+	# P is left typeable while a request is active; pause with Escape or the pause button instead.
 	if current_state != State.PAUSED:
 		var typing := get_tree().get_first_node_in_group("typing_system")
 		if typing != null and typing.has_method("is_active") and typing.is_active():

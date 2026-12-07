@@ -39,6 +39,8 @@ const LEVEL_DEFINITIONS := [
 @onready var _eat_button: Button = $EatButton
 @onready var _next_level_button: Button = $GameOverOverlay/RetryButton
 @onready var _game_music: AudioStreamPlayer = $InGameMusic
+@onready var _pause_button: TextureButton = %PauseButton
+@onready var _pause_menu: PauseMenu = %PauseMenu
 
 var _background_origin: Vector2
 var _score := 0
@@ -52,6 +54,9 @@ var _level_completed := false
 var _eating_screen: EatingScreen
 var _tutorial_running := false
 var _tutorial_overlay: TutorialOverlay
+var _day_card_active := false
+var _paused_during_tutorial := false
+var _tutorial_saved_process_modes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -64,6 +69,12 @@ func _ready() -> void:
 	_typing.dialogue_succeeded.connect(_on_player_dialogue_succeeded)
 	_typing.dialogue_failed.connect(_on_player_dialogue_failed)
 	_dialogue_reader.dialogue_finished.connect(_on_dialogue_finished)
+	_pause_button.pressed.connect(_on_pause_button_pressed)
+	_pause_menu.resume_requested.connect(_on_pause_resume_requested)
+	_pause_menu.load_checkpoint_requested.connect(_on_pause_load_checkpoint_requested)
+	_pause_menu.main_menu_requested.connect(_on_pause_main_menu_requested)
+	if not GameManager.state_changed.is_connected(_on_game_manager_state_changed):
+		GameManager.state_changed.connect(_on_game_manager_state_changed)
 	_update_time_display()
 
 	var start_context := SaveManager.consume_start_context()
@@ -147,6 +158,7 @@ func _on_tutorial_finished() -> void:
 
 
 func _show_day_card(day_number: int) -> void:
+	_day_card_active = true
 	var canvas := CanvasLayer.new()
 	canvas.layer = 100
 	canvas.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -182,6 +194,7 @@ func _show_day_card(day_number: int) -> void:
 	fade_out.tween_property(blackout, "modulate:a", 0.0, DAY_CARD_FADE_SECONDS).set_delay(0.2)
 	await fade_out.finished
 	canvas.queue_free()
+	_day_card_active = false
 
 
 func _start_game_music() -> void:
@@ -234,18 +247,36 @@ func _fit_background_to_viewport() -> void:
 	_background.position = _background_origin
 
 
+func _exit_tree() -> void:
+	if GameManager != null and GameManager.state_changed.is_connected(_on_game_manager_state_changed):
+		GameManager.state_changed.disconnect(_on_game_manager_state_changed)
+
+
+func can_toggle_pause() -> bool:
+	return (
+		not _game_over.visible
+		and not _level_completed
+		and _eating_screen == null
+		and not _day_card_active
+	)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if _eating_screen != null or _dialogue_reader.is_active():
-		return
 	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+
+	if event.keycode == KEY_ESCAPE:
+		if not _pause_menu.is_open() and can_toggle_pause():
+			if GameManager.pause_game():
+				get_viewport().set_input_as_handled()
+		return
+
+	if _eating_screen != null or _dialogue_reader.is_active():
 		return
 
 	if event.keycode == KEY_F12:
 		_start_level_dialogue()
 		get_viewport().set_input_as_handled()
-	elif event.keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
-		_return_to_menu()
 
 
 func _open_eating_screen() -> void:
@@ -378,13 +409,15 @@ func _complete_level() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _eating_screen != null:
+	if _eating_screen != null or _pause_menu.is_open() or GameManager.is_paused():
 		return
 	if not event is InputEventMouseButton:
 		return
 
 	var mouse_event := event as InputEventMouseButton
 	if not mouse_event.pressed or mouse_event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _pause_button.visible and _pause_button.get_global_rect().has_point(mouse_event.position):
 		return
 	if _eat_button.get_global_rect().has_point(mouse_event.position):
 		if _left_eye.is_point_open(mouse_event.position):
@@ -423,11 +456,16 @@ func _start_level_dialogue() -> void:
 	)
 
 
-func _update_time_display() -> void:
+func _get_formatted_elapsed_time() -> String:
 	var elapsed_seconds := floori(_difficulty.get_survival_time())
 	var minutes := floori(elapsed_seconds / 60.0)
 	var seconds := elapsed_seconds % 60
-	var formatted_time := "%02d:%02d" % [minutes, seconds]
+	return "%02d:%02d" % [minutes, seconds]
+
+
+func _update_time_display() -> void:
+	var elapsed_seconds := floori(_difficulty.get_survival_time())
+	var formatted_time := _get_formatted_elapsed_time()
 	_time_label.text = "TIME %s" % formatted_time
 	_game_over_time_label.text = "Time: %s" % formatted_time
 	_displayed_elapsed_seconds = elapsed_seconds
@@ -520,6 +558,87 @@ func _restore_run(data: Dictionary) -> void:
 	if eyes.size() > 1:
 		_right_eye.dryness = clampf(float(eyes[1]) * 100.0, 0.0, 100.0)
 	_update_time_display()
+
+
+func _on_pause_button_pressed() -> void:
+	if not can_toggle_pause() or _pause_menu.is_open():
+		return
+	SfxManager.play_click()
+	GameManager.pause_game()
+
+
+func _on_game_manager_state_changed(
+	new_state: GameManager.State,
+	previous_state: GameManager.State
+) -> void:
+	if new_state == GameManager.State.PAUSED:
+		_enter_pause_ui()
+	elif previous_state == GameManager.State.PAUSED and new_state == GameManager.State.PLAYING:
+		_exit_pause_ui()
+
+
+func _enter_pause_ui() -> void:
+	if _pause_menu.is_open():
+		return
+	SfxManager.stop_gameplay_sfx()
+	_game_music.stream_paused = true
+	_pause_button.visible = false
+	if _tutorial_running:
+		_paused_during_tutorial = true
+		_tutorial_saved_process_modes.clear()
+		for node in [
+			_tutorial_overlay,
+			_left_eye,
+			_right_eye,
+			_dialogue_reader,
+			_typing,
+			_breathing,
+		]:
+			if is_instance_valid(node):
+				_tutorial_saved_process_modes[node] = node.process_mode
+				node.process_mode = Node.PROCESS_MODE_DISABLED
+	_pause_menu.open_menu(SaveManager.get_last_checkpoint_info())
+
+
+func _exit_pause_ui() -> void:
+	_pause_menu.close_menu()
+	_game_music.stream_paused = false
+	_pause_button.visible = true
+	if _paused_during_tutorial:
+		_restore_tutorial_pause_nodes()
+		get_tree().paused = true
+
+
+func _restore_tutorial_pause_nodes() -> void:
+	for node in _tutorial_saved_process_modes.keys():
+		if is_instance_valid(node):
+			node.process_mode = _tutorial_saved_process_modes[node]
+	_tutorial_saved_process_modes.clear()
+	_paused_during_tutorial = false
+
+
+func _on_pause_resume_requested() -> void:
+	GameManager.resume_game()
+
+
+func _on_pause_load_checkpoint_requested() -> void:
+	var result := SaveManager.prepare_load_last_checkpoint()
+	if not bool(result.get("ok", false)):
+		_pause_menu.show_error(str(result.get("error", "Could not load the last checkpoint.")))
+		return
+	_pause_menu.close_menu(true)
+	_restore_tutorial_pause_nodes()
+	SfxManager.stop_gameplay_sfx()
+	_game_music.stop()
+	get_tree().paused = false
+	GameManager.restart_game()
+	get_tree().reload_current_scene()
+
+
+func _on_pause_main_menu_requested() -> void:
+	_pause_menu.close_menu(true)
+	_restore_tutorial_pause_nodes()
+	_return_to_menu()
 
 
 func _return_to_menu() -> void:

@@ -12,6 +12,9 @@
 [ext_resource type="Texture2D" uid="uid://dxvowqy25yean" path="res://assets/backgrounds/dead.png" id="13_dead_background"]
 [ext_resource type="Texture2D" uid="uid://b6fkvjtt5mqii" path="res://assets/breath_ui/breath_eat.png" id="14_eat_icon"]
 [ext_resource type="Shader" uid="uid://cattivr5mg7ai" path="res://Script/main_edge_shadow.gdshader" id="15_edge_shadow"]
+[ext_resource type="PackedScene" path="res://Scene/pause_menu.tscn" id="16_pause_menu"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/hud_pause_normal.png" id="17_hud_pause_normal"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_menu/hud_pause_hover.png" id="18_hud_pause_hover"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_main_edge_shadow"]
 shader = ExtResource("15_edge_shadow")
@@ -123,6 +126,25 @@ theme_override_font_sizes/font_size = 12
 text = "TIME 00:00"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="PauseButton" type="TextureButton" parent="."]
+unique_name_in_owner = true
+z_index = 5
+custom_minimum_size = Vector2(116, 44)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -132.0
+offset_top = 46.0
+offset_right = -16.0
+offset_bottom = 90.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("17_hud_pause_normal")
+texture_pressed = ExtResource("18_hud_pause_hover")
+texture_hover = ExtResource("18_hud_pause_hover")
 
 [node name="EatButton" type="Button" parent="." unique_id=211838016]
 z_index = -1
@@ -245,6 +267,9 @@ theme_override_fonts/font = ExtResource("11_mxd2g")
 text = "Menu"
 
 [node name="DialogueBox" parent="." unique_id=566320234 instance=ExtResource("6_dialogue_box")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("16_pause_menu")]
+unique_name_in_owner = true
 
 [connection signal="pressed" from="GameOverOverlay/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="GameOverOverlay/MenuButton" to="." method="_on_menu_pressed"]

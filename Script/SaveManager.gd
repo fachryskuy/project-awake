@@ -280,6 +280,81 @@ func prepare_retry() -> bool:
 	return true
 
 
+func get_last_checkpoint_info() -> Dictionary:
+	var result := get_campaign_data()
+	if bool(result.get("ok", false)):
+		var data: Dictionary = result.get("data", {})
+		var campaign: Dictionary = data.get("campaign", {})
+		return {
+			"available": true,
+			"level": maxi(_as_int(campaign.get("current_level", 1), 1), 1),
+			"error": "",
+		}
+	if not _active_campaign_data.is_empty():
+		var active_campaign: Dictionary = _active_campaign_data.get("campaign", {})
+		return {
+			"available": true,
+			"level": maxi(_as_int(active_campaign.get("current_level", 1), 1), 1),
+			"error": "",
+		}
+	var error_message := str(result.get("error", ""))
+	if error_message.is_empty():
+		error_message = "No saved checkpoint available."
+	return {
+		"available": false,
+		"level": 0,
+		"error": error_message,
+	}
+
+
+func prepare_load_last_checkpoint() -> Dictionary:
+	var was_session_active := _run_session_active
+	end_run_session()
+
+	var result := get_campaign_data()
+	var data: Dictionary = {}
+	var has_disk_save := bool(result.get("ok", false))
+	if has_disk_save:
+		data = (result.get("data", {}) as Dictionary).duplicate(true)
+	elif not _active_campaign_data.is_empty():
+		data = _active_campaign_data.duplicate(true)
+	else:
+		_run_session_active = was_session_active and not _active_campaign_data.is_empty()
+		var error := str(result.get("error", ""))
+		if error.is_empty():
+			error = "No saved checkpoint available."
+		return _fail(error)
+
+	_reset_run_for_new_run(data)
+	data["last_saved_at"] = _now()
+	if not _write_campaign(data):
+		_run_session_active = was_session_active and not _active_campaign_data.is_empty()
+		return _fail(last_error)
+
+	var campaign: Dictionary = data.get("campaign", {})
+	var checkpoint_level := maxi(_as_int(campaign.get("current_level", 1), 1), 1)
+	var difficulty := str(
+		campaign.get("base_difficulty", DifficultyDirector.DEFAULT_BASE_DIFFICULTY)
+	)
+	_active_campaign_data = data.duplicate(true)
+	_start_context = {
+		"mode": "restart_level",
+		"data": _active_campaign_data.duplicate(true),
+	}
+	if _game_manager != null:
+		_game_manager.set_selected_difficulty(difficulty)
+	_profile["total_runs"] = _as_int(_profile.get("total_runs", 0), 0) + 1
+	_write_profile()
+	last_error = ""
+	return {
+		"ok": true,
+		"error": "",
+		"level": checkpoint_level,
+		"mode": "restart_level",
+		"data": _active_campaign_data.duplicate(true),
+	}
+
+
 func consume_start_context() -> Dictionary:
 	var context := _start_context.duplicate(true)
 	_start_context = {}
